@@ -11,10 +11,9 @@ export function soldStockLabel(stock) {
   if (stock.failed) return null;
   if (Number.isSafeInteger(stock.soldUnits))
     return `${stock.soldUnits.toLocaleString('id-ID')} satuan terjual`;
-  if (Number.isSafeInteger(stock.publishedSoldMinimum))
-    return stock.publishedSoldMinimum === 0
-      ? 'Belum ada penjualan'
-      : `${stock.publishedSoldMinimum.toLocaleString('id-ID')}+ terjual`;
+  // Below 10 the public label hurts more than it helps, so it is hidden.
+  if (Number.isSafeInteger(stock.publishedSoldMinimum) && stock.publishedSoldMinimum >= 10)
+    return `${stock.publishedSoldMinimum.toLocaleString('id-ID')}+ terjual`;
   return null;
 }
 export function groupSoldStockLabel(variants, stockFor) {

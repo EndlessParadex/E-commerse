@@ -209,16 +209,6 @@
   font-size: 0.875rem;
   font-weight: 600;
 }
-.store-footer-contact {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-.store-footer-contact address {
-  font-style: normal;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
 .company-onboarding {
   margin-bottom: 24px;
 }

@@ -287,9 +287,9 @@ export class WorkflowRepository {
             const group = stockKey.slice(0, stockKey.indexOf(':'));
             if (groups.has(group)) groups.set(group, groups.get(group) + (row.sold_units || 0));
           }
+          // A low count ("0" or "1+ terjual") reads as "nobody buys this"; publish from 10 up.
           for (const [group, units] of groups)
-            publishedSales[group] =
-              units === 0 ? 0 : units < 10 ? 1 : 10 ** Math.floor(Math.log10(units));
+            if (units >= 10) publishedSales[group] = 10 ** Math.floor(Math.log10(units));
         }
         return {
           version: 1,

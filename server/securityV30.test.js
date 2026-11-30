@@ -833,6 +833,8 @@ test('public stock can hide exact counts and publish coarse sales; materialized 
     let response = (await request(app, 'GET', '/api/inventory')).body;
     assert.deepEqual(response.stock[key], { revision: 1, inStock: true });
     assert.equal(response.publishedSales['snack-pedas'], 10);
+    // Groups with fewer than 10 completed units are not published at all.
+    assert.ok(Object.values(response.publishedSales).every((units) => units >= 10));
     assert.equal(response.skuAvailability['snack-pedas'], true);
     const before = app.workflow.stock().stock[key];
     app.db.close();

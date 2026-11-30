@@ -33,6 +33,25 @@
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
+/* Lives here, not in admin CSS, so customers get it on every public page. */
+.store-footer-contact {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  color: var(--color-text-muted);
+}
+.store-footer-contact address {
+  font-style: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.store-footer-contact a {
+  justify-self: start;
+  color: var(--color-link);
+  overflow-wrap: anywhere;
+}
 .store-footer .store-footer-company {
   color: var(--color-text-strong);
   font-size: 1rem;

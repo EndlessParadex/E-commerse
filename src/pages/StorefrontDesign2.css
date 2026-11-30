@@ -785,13 +785,13 @@
   width: 68px;
   height: 68px;
 }
-.home-landing .home-discovery-row .bam-supplier-card h3,
+.home-landing .home-discovery-row .bam-supplier-card > h3,
 .home-landing .home-discovery-row .bam-supplier-card > p,
 .home-landing .home-discovery-row .bam-supplier-bottom {
   grid-column: 2;
   min-width: 0;
 }
-.home-landing .home-discovery-row .bam-supplier-card h3 {
+.home-landing .home-discovery-row .bam-supplier-card > h3 {
   grid-row: 1;
   font-size: 1.02rem;
   line-height: 1.4;

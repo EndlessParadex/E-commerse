@@ -20,6 +20,7 @@ import { FOCUS_DRIVERS_KEY } from './AdminCompanyPage';
 import '../styles/workflow.css';
 import OrderFree from '../components/shop/OrderFree';
 import { orderUnits } from '../data/orderFree';
+import { displaySize } from '../data/sizeDisplay.js';
 
 // Store delivery dates are plain YYYY-MM-DD days; show them like other dates ("2 Nov 2026").
 const deliveryDay = (value) => {
@@ -381,7 +382,8 @@ export default function AdminOrdersPage({ initialFilter = 'all', statusCounts = 
                           <div>
                             <strong>{display.name}</strong>
                             <small>
-                              {item.id} · {display.sizeLabel || 'Ukuran belum tercatat'}
+                              {item.id} ·{' '}
+                              {displaySize(display.sizeLabel) || 'Ukuran belum tercatat'}
                             </small>
                             <PackagingSummary
                               packaging={display.packaging}

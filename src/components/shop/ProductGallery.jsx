@@ -4,6 +4,7 @@ import { productGallery } from '../../data/productGallery';
 import ProductImage from './ProductImage';
 import './ProductGallery.css';
 import { purchaseProductName } from '../../data/packagingPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 function GalleryMedia({ product, entry, thumbnail = false }) {
   const { profile: companyProfile } = useCompany();
@@ -37,7 +38,7 @@ function GalleryMedia({ product, entry, thumbnail = false }) {
             {!thumbnail && <span className="gallery-demo-name">{product.baseName}</span>}
           </>
         )}
-        <span className="gallery-demo-size">{product.sizeLabel}</span>
+        <span className="gallery-demo-size">{displaySize(product.sizeLabel)}</span>
       </div>
     </div>
   );

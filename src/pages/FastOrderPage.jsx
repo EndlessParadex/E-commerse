@@ -7,6 +7,7 @@ import { sharedDraftWhatsAppUrl } from '../data/sharedDraftWhatsApp';
 import { fastOrderGroups, fastOrderPackaging, fastOrderTotals } from '../data/fastOrder';
 import './FastOrderPage.css';
 import { MAX_ITEM_QUANTITY } from '../data/orderLimits';
+import { displaySize } from '../data/sizeDisplay.js';
 
 function QuantityEditor({ product, quantity, disabled, onQuantityChange }) {
   const inputRef = useRef(null);
@@ -191,7 +192,7 @@ export default function FastOrderPage() {
               <ProductImage product={group.imageProduct} variant="thumbnail" />
               <div>
                 <h2>{group.name}</h2>
-                <span>{group.size}</span>
+                <span>{displaySize(group.size)}</span>
                 {group.inCart && <small>Sudah dalam keranjang</small>}
               </div>
             </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { products } from '../../data/products';
 import { rupiah } from './shopPresentation';
 import { MAX_ITEM_QUANTITY } from '../../data/orderLimits';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export function AdminCartAdd({ shared }) {
   const [query, setQuery] = useState('');
@@ -119,8 +120,8 @@ export function AdminCartAdd({ shared }) {
       </div>
       {selected && (
         <p>
-          {selected.sizeLabel} · {selected.packagingType || 'satuan'} · {rupiah(selected.price)} per
-          kemasan
+          {displaySize(selected.sizeLabel)} · {selected.packagingType || 'satuan'} ·{' '}
+          {rupiah(selected.price)} per kemasan
         </p>
       )}
       {search && options.length === 50 && (

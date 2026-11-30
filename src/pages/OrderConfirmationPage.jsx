@@ -17,6 +17,7 @@ import OrderReviews from '../components/shop/OrderReviews';
 import { shortOrderNumber } from '../data/orderListPresentation';
 import OrderFree from '../components/shop/OrderFree';
 import { orderUnits } from '../data/orderFree';
+import { displaySize } from '../data/sizeDisplay.js';
 
 export default function OrderConfirmationPage({ orderId }) {
   const { order, failed, loading, server, detailError } = useOrderDetail(orderId);
@@ -175,7 +176,9 @@ export default function OrderConfirmationPage({ orderId }) {
                     {display.brand && <span className="order-item-brand">{display.brand}</span>}
                     <strong>{display.name}</strong>
                     <span className="order-item-size">
-                      {display.sizeLabel ? `Ukuran ${display.sizeLabel}` : 'Ukuran belum tercatat'}
+                      {display.sizeLabel
+                        ? `Ukuran ${displaySize(display.sizeLabel)}`
+                        : 'Ukuran belum tercatat'}
                     </span>
                     <PackagingSummary packaging={display.packaging} quantity={item.quantity} />
                     <span>

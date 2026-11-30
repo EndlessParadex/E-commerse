@@ -4,6 +4,7 @@ import { productGallery } from '../../data/productGallery';
 import { PRICE_LOCKED, hasPrice, rupiah } from './shopPresentation';
 import ProductImage from './ProductImage';
 import './VerticalPromoPanel.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function VerticalPromoPanel({ storefront = false, personal = false } = {}) {
   const { items, discountedCount } = homePromotions(products, storefront ? 3 : 4);
@@ -60,7 +61,7 @@ export default function VerticalPromoPanel({ storefront = false, personal = fals
                     <a href={href}>{product.baseName || product.name}</a>
                   </h3>
                   <p className="bam-vertical-promo-package">
-                    {product.sizeLabel || 'Pilihan kemasan tersedia'}
+                    {displaySize(product.sizeLabel) || 'Pilihan kemasan tersedia'}
                   </p>
                   <div className="bam-vertical-promo-prices">
                     {hasPrice(product.price) ? (

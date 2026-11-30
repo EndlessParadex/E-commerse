@@ -1,4 +1,5 @@
 import { packagingTypes, packagingValues, sizeKey } from './productPackaging.js';
+import { displaySize } from './sizeDisplay.js';
 
 // Buyer labels count the packages being purchased. Contents remain in the
 // catalog and order snapshots so prices and shared stock still use each SKU.
@@ -43,5 +44,5 @@ export function packagingOptionLabel(variant, variants = []) {
 
 export function purchaseProductName(product, variants = []) {
   if (packagingValues(product).packagingType === 'satuan' || !product.baseName) return product.name;
-  return `${product.baseName} ${product.sizeLabel} · ${purchasePackagingChoice(product, variants)}`;
+  return `${product.baseName} ${displaySize(product.sizeLabel)} · ${purchasePackagingChoice(product, variants)}`;
 }

@@ -33,6 +33,7 @@ import {
 import StockPackageEditor from '../components/shop/StockPackageEditor';
 import '../styles/workflow.css';
 import './AdminStockPage.css';
+import { displaySize } from '../data/sizeDisplay.js';
 
 function StockProductIdentity({ product, variants }) {
   // A shared stock row may represent several packs of the same product size.
@@ -53,7 +54,7 @@ function StockProductIdentity({ product, variants }) {
       <div className="workflow-stock-name">
         <h3>{product.baseName}</h3>
         <p>
-          {product.brand} · {product.sizeLabel} per satuan
+          {product.brand} · {displaySize(product.sizeLabel)} per satuan
         </p>
       </div>
     </div>

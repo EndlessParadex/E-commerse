@@ -8,6 +8,7 @@ import { productVariants } from '../../data/products';
 import { packagingOptionLabel } from '../../data/packagingPresentation';
 import { productGallery } from '../../data/productGallery';
 import { PRICE_LOCKED, hasPrice } from './shopPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 const rupiah = (value) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -161,7 +162,7 @@ export default function PromoCarousel({ catalog, categoryList, preview } = {}) {
                       }
                       href={`#/produk/${encodeURIComponent(product.id)}`}
                       key={product.id}
-                      aria-label={`Lihat ${name}${product.sizeLabel ? ', ' + product.sizeLabel : ''}, ${packaging}, ${priceShown ? rupiah(product.price) : PRICE_LOCKED}`}
+                      aria-label={`Lihat ${name}${product.sizeLabel ? ', ' + displaySize(product.sizeLabel) : ''}, ${packaging}, ${priceShown ? rupiah(product.price) : PRICE_LOCKED}`}
                     >
                       <div className={'bam-promo-product-visual' + (photo ? ' has-photo' : '')}>
                         {i === 0 && (
@@ -201,7 +202,7 @@ export default function PromoCarousel({ catalog, categoryList, preview } = {}) {
                             {name}
                           </h3>
                           <span className="bam-promo-product-size">
-                            {product.sizeLabel && <span>{product.sizeLabel}</span>}
+                            {product.sizeLabel && <span>{displaySize(product.sizeLabel)}</span>}
                             <span>{packaging}</span>
                           </span>
                         </div>

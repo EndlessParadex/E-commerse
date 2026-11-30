@@ -4,6 +4,7 @@ import { productGallery } from '../../data/productGallery';
 import { purchasePackagingLabel } from '../../data/packagingPresentation';
 import { rupiah } from './shopPresentation';
 import { purchaseStockLabel } from '../../data/productStockPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function ProductPurchasePanel({
   product,
@@ -130,7 +131,7 @@ export default function ProductPurchasePanel({
         <div>
           <strong>{productName}</strong>
           <span>
-            {product.sizeLabel} · {purchasePackagingLabel(product)}
+            {displaySize(product.sizeLabel)} · {purchasePackagingLabel(product)}
           </span>
         </div>
       </div>

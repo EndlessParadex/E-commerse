@@ -4,6 +4,7 @@ import { b2bPackingList, packingColumns } from '../../data/b2bPackingList';
 import { PACKING_PAPER, printPageCss } from '../../data/printPaper';
 import './Commerce.css';
 import './B2BPackingList.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const formats = PACKING_PAPER;
 export default function B2BPackingList({ order }) {
@@ -68,7 +69,7 @@ export default function B2BPackingList({ order }) {
             <tr key={index}>
               <td>
                 {row.name}
-                {row.size && <span> · {row.size}</span>}
+                {row.size && <span> · {displaySize(row.size)}</span>}
                 {row.contents && <small>{row.contents}</small>}
               </td>
               {packingColumns.map(([key]) => (

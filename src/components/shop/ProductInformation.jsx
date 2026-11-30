@@ -3,6 +3,7 @@ import { workflowUsesServer } from '../../data/adminStore';
 import { supplierHref } from '../../data/suppliers';
 import { purchasePackagingChoice } from '../../data/packagingPresentation';
 import './ProductInformation.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const tabs = [
   { id: 'detail', label: 'Detail Produk' },
@@ -125,7 +126,7 @@ export default function ProductInformation({
           <div>
             <dt>Ukuran terpilih</dt>
             <dd className="detail-meta-size" aria-live="polite">
-              {product.sizeLabel}
+              {displaySize(product.sizeLabel)}
             </dd>
           </div>
           <div>
@@ -144,7 +145,7 @@ export default function ProductInformation({
           <ul>
             {variants.map((variant) => (
               <li key={variant.id}>
-                {variant.sizeLabel} · {purchasePackagingChoice(variant, variants)}
+                {displaySize(variant.sizeLabel)} · {purchasePackagingChoice(variant, variants)}
               </li>
             ))}
           </ul>

@@ -3,6 +3,7 @@ import { orderItemPresentation } from '../../data/orderItemPresentation';
 import { fetchOrderReviews, saveOrderReview } from '../../state/reviewsApi';
 import StarRating from './StarRating';
 import './OrderReviews.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const COMMENT_LIMIT = 500;
 const ratingWords = ['', 'Buruk', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'];
@@ -125,7 +126,7 @@ export default function OrderReviews({ order }) {
       <ul className="order-reviews-list">
         {order.items.map((item) => {
           const display = orderItemPresentation(item);
-          const name = [display.name, display.sizeLabel].filter(Boolean).join(' · ');
+          const name = [display.name, displaySize(display.sizeLabel)].filter(Boolean).join(' · ');
           const current = data.reviews[item.id];
           return (
             <li key={item.id}>

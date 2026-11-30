@@ -17,6 +17,7 @@ import useCompany from '../../state/useCompany';
 import NotificationsPanel from './NotificationsPanel';
 import SharedCartPage from './SharedCartPage';
 import { useDelivery } from '../../state/useDelivery';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function ShopPage({ type }) {
   const shop = useShop();
@@ -197,7 +198,7 @@ export default function ShopPage({ type }) {
                                 }
                               >
                                 {display.sizeLabel
-                                  ? `Ukuran ${display.sizeLabel}`
+                                  ? `Ukuran ${displaySize(display.sizeLabel)}`
                                   : 'Ukuran belum tercatat'}
                               </span>
                             </div>

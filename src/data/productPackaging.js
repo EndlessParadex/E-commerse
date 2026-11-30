@@ -1,3 +1,5 @@
+import { displaySize } from './sizeDisplay.js';
+
 // Smallest to largest: buyers and admins see packagings in this order.
 export const packagingTypes = [
   { id: 'satuan', name: 'Satuan' },
@@ -72,11 +74,11 @@ export function packagingLabel(variant) {
 export function packagingContents(variant) {
   const value = packagingValues(variant);
   if (value.packagingType === 'satuan')
-    return `1 satuan${variant.sizeLabel ? ` berukuran ${variant.sizeLabel}` : ''}`;
+    return `1 satuan${variant.sizeLabel ? ` berukuran ${displaySize(variant.sizeLabel)}` : ''}`;
   const count = value.packsPerBox
     ? `${value.packsPerBox} pack × ${value.unitsPerPackage / value.packsPerBox} satuan = ${value.unitsPerPackage} satuan`
     : `${value.unitsPerPackage} satuan`;
-  return `1 ${value.packagingType} = ${count}${variant.sizeLabel ? ` (${variant.sizeLabel} per satuan)` : ''}`;
+  return `1 ${value.packagingType} = ${count}${variant.sizeLabel ? ` (${displaySize(variant.sizeLabel)} per satuan)` : ''}`;
 }
 export function packagingQuantity(variant, quantity) {
   const value = packagingValues(variant);

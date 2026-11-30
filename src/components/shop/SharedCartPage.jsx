@@ -25,6 +25,7 @@ import {
 import CartPromotion from './CartPromotion';
 import { AdminCartAdd, CartRemove, CartQuantity } from './SharedCartItemControls';
 import AdminCartWorkspace from './AdminCartWorkspace';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export function SharedCartBar() {
   const { shared, setCartMode } = useShop();
@@ -578,10 +579,12 @@ export default function SharedCartPage({ adminView = false }) {
                                     <h3>
                                       {display.detailHref ? (
                                         <a href={display.detailHref}>
-                                          {display.name} {display.sizeLabel}
+                                          {display.name} {displaySize(display.sizeLabel)}
                                         </a>
                                       ) : (
-                                        [display.name, display.sizeLabel].filter(Boolean).join(' ')
+                                        [display.name, displaySize(display.sizeLabel)]
+                                          .filter(Boolean)
+                                          .join(' ')
                                       )}
                                     </h3>
                                     <div className="shared-item-meta">
@@ -625,7 +628,7 @@ export default function SharedCartPage({ adminView = false }) {
                                     <CartPromotion
                                       variantId={item.id}
                                       quantity={item.quantity}
-                                      name={[display.name, display.sizeLabel]
+                                      name={[display.name, displaySize(display.sizeLabel)]
                                         .filter(Boolean)
                                         .join(' ')}
                                       unit={item.packaging?.packagingType || 'kemasan'}

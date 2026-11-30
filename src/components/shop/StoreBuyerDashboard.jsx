@@ -8,6 +8,7 @@ import ProductImage from './ProductImage';
 import CategoryShortcuts from './CategoryShortcuts';
 import SupplierSection from './SupplierSection';
 import './StoreBuyerDashboard.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const wibToday = () => {
@@ -127,7 +128,7 @@ function StoreProductCard({ entry, featured = false }) {
         <a href={href} className="bam-buyer-product-title">
           {name}
         </a>
-        <small>{product.sizeLabel || 'Pilih kemasan'}</small>
+        <small>{displaySize(product.sizeLabel) || 'Pilih kemasan'}</small>
       </div>
       <div className="bam-buyer-product-bottom">
         <span>

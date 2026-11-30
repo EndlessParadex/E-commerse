@@ -3,6 +3,7 @@ import ProductImage from './ProductImage';
 import { cartItemPresentation } from '../../data/cartItemPresentation';
 import { packagingLabel } from '../../data/productPackaging';
 import './CartAddedPopup.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const SHOW_MS = 8000;
 
@@ -24,7 +25,7 @@ export default function CartRemovedToast({ removed, onUndo, onClose }) {
   const display = cartItemPresentation(removed.item);
   const pack = display.packaging ? packagingLabel(display.packaging) : '';
   const meta = [
-    display.sizeLabel,
+    displaySize(display.sizeLabel),
     `${removed.item.quantity} ${display.packaging?.packagingType === 'satuan' || !pack ? 'buah' : display.packaging.packagingType}`,
   ]
     .filter(Boolean)

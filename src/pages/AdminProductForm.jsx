@@ -22,6 +22,7 @@ import {
   shrinkProductPhoto,
 } from '../data/photoCompression';
 import PhotoCropDialog from '../components/PhotoCropDialog';
+import { displaySizeOf } from '../data/sizeDisplay.js';
 
 export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate }) {
   const [initial] = useState(() => productDraft(groupId));
@@ -369,7 +370,7 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
       <div className="admin-variant-heading">
         <span>
           {variant.sizeValue
-            ? `${variant.sizeValue} ${variant.sizeUnit} · ${packagingLabel(variant)}`
+            ? `${displaySizeOf(variant.sizeValue, variant.sizeUnit)} · ${packagingLabel(variant)}`
             : 'Varian baru'}
         </span>
         <button
@@ -835,8 +836,10 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                     >
                       <span className="admin-variant-card-header">
                         <strong>
-                          {variant.sizeValue || '…'}
-                          {variant.sizeUnit} · {packagingLabel(variant)}
+                          {variant.sizeValue
+                            ? displaySizeOf(variant.sizeValue, variant.sizeUnit)
+                            : '…'}{' '}
+                          · {packagingLabel(variant)}
                         </strong>
                         <small>Varian {index + 1}</small>
                       </span>
@@ -919,8 +922,8 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
               <div className="admin-preview-sizes">
                 {draft.variants.map((variant, index) => (
                   <span key={index} className="admin-size">
-                    {variant.sizeValue || '…'}
-                    {variant.sizeUnit} · {packagingLabel(variant)}
+                    {variant.sizeValue ? displaySizeOf(variant.sizeValue, variant.sizeUnit) : '…'} ·{' '}
+                    {packagingLabel(variant)}
                   </span>
                 ))}
               </div>

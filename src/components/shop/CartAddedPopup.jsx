@@ -4,6 +4,7 @@ import { CART_ADDED_EVENT } from '../../state/cartFeedback';
 import { packagingValues } from '../../data/productPackaging';
 import './CartAddedPopup.css';
 import './StoreMotion.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const SHOW_MS = 4200;
 const FLY_MS = 700;
@@ -33,7 +34,9 @@ function describe(product, quantity) {
   } catch {
     pack = '';
   }
-  return [product.sizeLabel, `${quantity} ${pack || 'buah'}`].filter(Boolean).join(' · ');
+  return [displaySize(product.sizeLabel), `${quantity} ${pack || 'buah'}`]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Shared "masuk keranjang" popup, plus a small photo that flies into the header cart. */

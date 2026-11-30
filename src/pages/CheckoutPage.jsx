@@ -29,6 +29,7 @@ import { workflowUsesServer } from '../data/adminStore';
 import { createServerOrder } from '../state/serverWorkflow';
 import { shippingOptions } from '../data/shippingOptions';
 import './CheckoutPage.css';
+import { displaySize } from '../data/sizeDisplay.js';
 
 // Old accounts may keep their free-text address until they edit it (allowLegacy).
 const check = (form) => validateShipping(form, { allowLegacy: true });
@@ -427,7 +428,9 @@ export default function CheckoutPage() {
                     {display.brand && <span className="checkout-item-brand">{display.brand}</span>}
                     <strong>{display.name}</strong>
                     <span className="checkout-size-label">
-                      {display.sizeLabel ? `Ukuran ${display.sizeLabel}` : 'Ukuran belum tercatat'}
+                      {display.sizeLabel
+                        ? `Ukuran ${displaySize(display.sizeLabel)}`
+                        : 'Ukuran belum tercatat'}
                     </span>
                     <PackagingSummary packaging={display.packaging} quantity={item.quantity} />
                     <span>

@@ -9,6 +9,7 @@ import AdminCartProcessing from './AdminCartProcessing';
 import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import { dateLabel, timeLabel, todayID, weekdays } from '../../data/sharedCartPresentation';
 import { AdminCartAdd, AdminCartQuantity } from './SharedCartItemControls';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function AdminCartWorkspace({
   shop,
@@ -284,7 +285,7 @@ export default function AdminCartWorkspace({
                                 )}
                               </h3>
                               <p className="shared-sku">SKU: {item.id}</p>
-                              <p>{display.sizeLabel}</p>
+                              <p>{displaySize(display.sizeLabel)}</p>
                               <PackagingSummary
                                 packaging={item.packaging}
                                 quantity={item.quantity}

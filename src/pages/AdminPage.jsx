@@ -55,6 +55,7 @@ import { approveNextRoute } from '../state/routeGuards';
 import './AdminPage.css';
 import './AdminDesign2.css';
 import './AdminUnifiedUI.css';
+import { displaySize } from '../data/sizeDisplay.js';
 
 const getMetrics = () => [
   {
@@ -175,7 +176,7 @@ function VariantChips({ group }) {
     <ul className="admin-variant-chips" aria-label={`Varian ${group.baseName}`}>
       {shown.map((sku) => (
         <li key={sku.id} title={`${sku.id} · ${rupiah(sku.price)}`}>
-          {sku.sizeLabel} · {packagingLabel(sku)}
+          {displaySize(sku.sizeLabel)} · {packagingLabel(sku)}
         </li>
       ))}
       {group.skus.length > MAX_CHIPS && (
@@ -449,7 +450,7 @@ export default function AdminPage({ view = 'overview' }) {
         className="admin-text-button"
         disabled={Boolean(deleting)}
         onClick={() => startEdit(product.groupId)}
-        aria-label={`Edit ${product.baseName} ukuran ${product.sizeLabel}${packagingLabel(product) === 'Satuan' ? '' : ` · ${packagingLabel(product)}`}`}
+        aria-label={`Edit ${product.baseName} ukuran ${displaySize(product.sizeLabel)}${packagingLabel(product) === 'Satuan' ? '' : ` · ${packagingLabel(product)}`}`}
       >
         Edit produk
       </button>
@@ -465,7 +466,7 @@ export default function AdminPage({ view = 'overview' }) {
       <a
         className="admin-view-product"
         href={'#/produk/' + encodeURIComponent(product.id)}
-        aria-label={`Lihat ${product.baseName} ukuran ${product.sizeLabel}${packagingLabel(product) === 'Satuan' ? '' : ` · ${packagingLabel(product)}`} di toko`}
+        aria-label={`Lihat ${product.baseName} ukuran ${displaySize(product.sizeLabel)}${packagingLabel(product) === 'Satuan' ? '' : ` · ${packagingLabel(product)}`} di toko`}
       >
         Lihat produk ↗
       </a>
@@ -1256,7 +1257,7 @@ export default function AdminPage({ view = 'overview' }) {
                               <td>{product.supplier?.name || 'Belum ditentukan'}</td>
                               <td>{product.brand}</td>
                               <td>
-                                <span className="admin-size">{product.sizeLabel}</span>
+                                <span className="admin-size">{displaySize(product.sizeLabel)}</span>
                                 <small className="admin-packaging">{packagingLabel(product)}</small>
                               </td>
                               <td className="admin-price">{rupiah(product.price)}</td>
@@ -1282,7 +1283,7 @@ export default function AdminPage({ view = 'overview' }) {
                             <div>
                               <dt>Ukuran / kemasan</dt>
                               <dd>
-                                <span className="admin-size">{product.sizeLabel}</span>
+                                <span className="admin-size">{displaySize(product.sizeLabel)}</span>
                                 <small className="admin-packaging">{packagingLabel(product)}</small>
                               </dd>
                             </div>

@@ -267,6 +267,30 @@ test('account website: buyer security summary, admin password settings, registra
     await route('/akun/alamat', () => container.querySelector('#account-panel-address'));
     assert.equal(container.querySelector('#account-panel-address').hidden, false);
     assert.equal(container.querySelector('#account-panel-profile').hidden, true);
+    {
+      const panel = container.querySelector('#account-panel-address');
+      const label = panel.querySelector('label[for="account-store-name"]');
+      // The field only names the address in "Kirim ke"; it is not a store name on invoices.
+      assert.equal(label.textContent, 'Label alamat (opsional)');
+      assert.ok(!/Nama toko/.test(panel.textContent), 'no "Nama toko" wording on the page');
+      const fields = [...panel.querySelectorAll('.account-field input, .account-field select')];
+      assert.equal(
+        fields.at(-1).id,
+        'account-store-name',
+        'the optional label comes after the address it names',
+      );
+      const presets = [...panel.querySelectorAll('.account-label-presets button')];
+      assert.deepEqual(
+        presets.map((button) => button.textContent),
+        ['Rumah', 'Toko', 'Gudang', 'Kantor'],
+      );
+      await act(async () => {
+        presets[2].click();
+        await settle();
+      });
+      assert.equal(panel.querySelector('#account-store-name').value, 'Gudang');
+      assert.equal(presets[2].getAttribute('aria-pressed'), 'true');
+    }
     assert.equal(container.querySelector('.account-mobile-hub'), null);
     assert.ok(container.querySelector('.account-mobile-page-header a[href="#/akun"]'));
     assert.equal(

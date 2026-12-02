@@ -91,22 +91,44 @@ export function filterProducts({
   const result = products.filter((p) => {
     const category = categoryBy(p.categoryId);
     const sub = category?.children.find((item) => item.id === p.subcategoryId);
-    const text =
-      `${p.id} ${p.name} ${p.brand || ''} ${category?.name || ''} ${sub?.name || ''}`.toLocaleLowerCase(
-        'id',
-      );
+    const text = `${p.id} ${p.name} ${p.brand || ''}`.toLocaleLowerCase('id');
+    // Category words only match from their start: "as" must not pull in every product
+    // of "Bumbu & Bahan Masak" just because "Masak" contains it.
+    const categoryWords = `${category?.name || ''} ${sub?.name || ''}`
+      .toLocaleLowerCase('id')
+      .split(/\s+/)
+      .filter(Boolean);
+    const matches = (word) =>
+      text.includes(word) || categoryWords.some((item) => item.startsWith(word));
     return (
       (!brandId || p.brandId === brandId) &&
       (!grams || p.grams === Number(grams)) &&
       (!supplierId || supplierBy(supplierId)?.productIds.includes(p.id)) &&
       (!categoryId || p.categoryId === categoryId) &&
       (!subcategoryId || p.subcategoryId === subcategoryId) &&
-      words.every((word) => text.includes(word))
+      words.every(matches)
     );
   });
   return result.sort((a, b) =>
     sort === 'low' ? a.price - b.price : sort === 'high' ? b.price - a.price : b.rating - a.rating,
   );
+}
+/** Orders search results for a suggestion list: names that start with the query first,
+ * then names with a word starting with it, then any other match. Stable otherwise. */
+export function rankSearchResults(list, query) {
+  const q = query.trim().toLocaleLowerCase('id');
+  if (!q) return list;
+  const score = (product) => {
+    const name = (product.baseName || product.name || '').toLocaleLowerCase('id');
+    if (name.startsWith(q)) return 0;
+    if (name.split(/\s+/).some((word) => word.startsWith(q))) return 1;
+    if (name.includes(q)) return 2;
+    return 3;
+  };
+  return list
+    .map((product, index) => ({ product, index, rank: score(product) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.product);
 }
 export function parseCatalogRoute(route) {
   try {

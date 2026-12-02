@@ -5,7 +5,12 @@ import ShopActions from '../shop/ShopActions';
 import { useDelivery } from '../../state/useDelivery';
 import { useShop } from '../../state/useShop';
 import { accountDelivery } from '../../state/deliveryModel';
-import { filterCatalogProducts as filterProducts, searchHref } from '../../data/catalog';
+import {
+  filterCatalogProducts as filterProducts,
+  rankSearchResults,
+  searchHref,
+} from '../../data/catalog';
+import ProductImage from '../shop/ProductImage';
 import CompanyBrand from './CompanyBrand';
 import CatalogMenu from './CatalogMenu';
 import NavigationIcon from './NavigationIcon';
@@ -112,9 +117,13 @@ const Navbar = () => {
   const workflow = useWorkflow();
   const orderedBefore = searchQuery.trim() ? [] : previouslyOrdered(workflow.orders);
   const showingHistory = orderedBefore.length > 0;
+  const SUGGESTION_LIMIT = 6;
+  const searchMatches = showingHistory
+    ? orderedBefore
+    : rankSearchResults(filterProducts({ query: searchQuery }), searchQuery);
   const matchingProducts = showingHistory
     ? orderedBefore
-    : filterProducts({ query: searchQuery }).slice(0, 8);
+    : searchMatches.slice(0, SUGGESTION_LIMIT);
   // With nothing typed and no order history there is nothing useful to suggest,
   // so the panel stays closed instead of covering the page with the first products.
   const suggestionsOpen = showSearchSuggestions && (showingHistory || searchQuery.trim() !== '');
@@ -228,6 +237,16 @@ const Navbar = () => {
     const routeClose = () => {
       setShowSearchSuggestions(false);
       setShowDeliverPopup(false);
+      // The box shows the query of a search page and is empty everywhere else,
+      // so an old word does not stay behind on Pesanan or Akun.
+      const route = window.location.hash.slice(1) || '/';
+      const path = route.split('?')[0];
+      setSearchQuery(
+        path === '/cari' || path === '/order-cepat'
+          ? new URLSearchParams(route.split('?')[1] || '').get('q') || ''
+          : '',
+      );
+      setActiveSuggestion(-1);
     };
     window.addEventListener('hashchange', routeClose);
     return () => {
@@ -393,21 +412,9 @@ const Navbar = () => {
                         window.location.hash = openSuggestion(product);
                       }}
                     >
-                      <svg
-                        className="suggestion-search-icon"
-                        aria-hidden="true"
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-4-4" />
-                      </svg>
+                      <span className="suggestion-thumb" aria-hidden="true">
+                        <ProductImage product={product} variant="thumbnail" loading="eager" />
+                      </span>
                       <span className="suggestion-product">
                         {showingHistory ? (
                           <>
@@ -441,12 +448,27 @@ const Navbar = () => {
                     </p>
                   )}
                 </div>
-                <div className="search-tip">
-                  <span>Tips pencarian</span>
-                  <a href="#/bantuan" onClick={() => setShowSearchSuggestions(false)}>
-                    Pelajari →
+                {!showingHistory && searchMatches.length > 0 ? (
+                  <a
+                    className="search-see-all"
+                    href={
+                      b2bCart && cartMode !== 'personal'
+                        ? '#/order-cepat?q=' + encodeURIComponent(searchQuery.trim())
+                        : searchHref(searchQuery)
+                    }
+                    onClick={() => setShowSearchSuggestions(false)}
+                  >
+                    Lihat semua hasil untuk “{searchQuery.trim()}”
+                    <span className="search-see-all-count">{searchMatches.length}</span>
                   </a>
-                </div>
+                ) : (
+                  <div className="search-tip">
+                    <span>Tips pencarian</span>
+                    <a href="#/bantuan" onClick={() => setShowSearchSuggestions(false)}>
+                      Pelajari →
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </form>

@@ -116,6 +116,10 @@
 .account-menu .account-menu-logout .account-menu-chevron {
   color: var(--color-danger-text);
 }
+/* Muted grey is 4.35:1 on the pink logout background; the secondary text grey passes. */
+.account-menu .account-menu-logout .account-menu-copy small {
+  color: var(--color-text-secondary);
+}
 .account-menu .account-menu-logout:hover {
   background: var(--color-danger-soft);
   border-color: var(--color-danger-text);

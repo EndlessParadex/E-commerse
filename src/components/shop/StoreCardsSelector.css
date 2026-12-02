@@ -1,5 +1,6 @@
 .bam-store-selector {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   width: 100%;
   min-width: 0;
@@ -266,4 +267,116 @@
   color: var(--color-text-secondary);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+/* Visit card: the store info opens its cart; WhatsApp and "Isi keranjang" sit below. */
+.bam-store-card.is-visit {
+  display: grid;
+  gap: 12px;
+  cursor: default;
+}
+.bam-store-card.is-visit:hover {
+  background: var(--color-surface);
+}
+.bam-store-card.is-visit.is-active {
+  background: var(--color-info-soft);
+}
+.bam-store-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bam-store-card-main:focus-visible,
+.bam-store-card-wa:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.bam-store-card-visit {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.bam-store-card-copy > .bam-store-card-visit.is-empty {
+  background: var(--color-warning-soft, #fff7ed);
+  color: var(--color-warning-text, #9a3412);
+}
+.bam-store-card-copy > .bam-store-card-visit.is-open {
+  background: var(--color-info-soft);
+  color: var(--color-link);
+}
+.bam-store-card-copy > .bam-store-card-visit.is-locked,
+.bam-store-card-copy > .bam-store-card-visit.is-finalized {
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+}
+.bam-store-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+.bam-store-card-wa,
+.bam-store-card-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.bam-store-card-wa {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.bam-store-card-open {
+  border: 0;
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.bam-store-card-actions .bam-store-card-active {
+  margin-right: auto;
+}
+
+/* On the Sales home the store list matters more than its search: one compact row,
+   label kept for screen readers, so the first store shows on a phone's first screen. */
+.bam-store-selector.is-home .bam-store-selector-search label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .bam-store-selector.is-home .bam-store-selector-search > div {
+    flex-wrap: nowrap;
+  }
+  .bam-store-selector.is-home .bam-store-selector-search button {
+    flex: 0 0 auto;
+    width: auto;
+    padding-inline: 14px;
+  }
+  .bam-store-selector.is-home .bam-store-selector-heading p:not(.bam-store-selector-kicker) {
+    display: none;
+  }
 }

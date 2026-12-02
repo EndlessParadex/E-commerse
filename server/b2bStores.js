@@ -391,6 +391,7 @@ export class B2BStoreRepository {
         ...row,
         deliverySchedule: this.schedule(row.id),
         owner: this.storeOwner(row.id),
+        ...(date ? { visit: this.visitCart(row.id, date) } : {}),
       })),
       total,
       page,
@@ -398,6 +399,19 @@ export class B2BStoreRepository {
       pages,
       role: this.role(actor),
     };
+  }
+  /** The shared cart of one store for a visit day: empty, open, locked or finalized. */
+  visitCart(storeId, date) {
+    const row = this.db
+      .prepare(
+        `SELECT c.status,COUNT(i.product_id) AS products,COALESCE(SUM(i.quantity),0) AS packages
+        FROM cart_cycles c LEFT JOIN cart_items i ON i.cart_id=c.id
+        WHERE c.store_id=? AND c.delivery_date=? GROUP BY c.id`,
+      )
+      .get(storeId, date);
+    if (!row || (row.status === 'open' && !row.products))
+      return { status: 'empty', products: 0, packages: 0 };
+    return { status: row.status, products: row.products, packages: row.packages };
   }
   details(actor, storeId) {
     this.requireStaff(actor);

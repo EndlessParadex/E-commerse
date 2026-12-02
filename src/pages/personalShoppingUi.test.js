@@ -79,21 +79,18 @@ test('website: Sales memilih List Toko atau Belanja biasa, mode bertahan, dan pe
       });
       await wait(ready);
     };
-    const salesHome = () => container.querySelector('.bam-role-home--sales');
+    const salesHome = () => container.querySelector('.bam-sales-home');
     const bar = () => container.querySelector('.shared-cart-bar')?.textContent || '';
 
-    // Sales mendarat di beranda dengan tepat dua kotak.
+    // Sales mendarat langsung di jadwal kunjungan, dengan tautan belanja pribadi.
     await mount('sales', '/', salesHome);
-    assert.equal(container.querySelectorAll('.bam-role-home-card').length, 2);
-    assert.match(container.querySelector('.bam-role-home-card.is-stores').textContent, /List Toko/);
-    assert.match(
-      container.querySelector('.bam-role-home-card.is-personal').textContent,
-      /Belanja biasa/,
-    );
+    assert.match(container.querySelector('.bam-sales-home h1').textContent, /Jadwal Kunjungan/);
+    const personalLink = () => container.querySelector('.bam-sales-home-links a[href="#/cari?q="]');
+    assert.match(personalLink().textContent, /Belanja pribadi/);
     assert.match(bar(), /Keranjang bersama/, 'mode awal tetap keranjang toko');
 
     // "Belanja biasa": keranjang pribadi aktif, halaman keranjang dan checkout biasa.
-    await click(container.querySelector('.bam-role-home-card.is-personal'));
+    await click(personalLink());
     await wait(() => /Belanja pribadi/.test(bar()));
     await navigate('/keranjang');
     await wait(() => /Keranjang belanja/.test(container.textContent));

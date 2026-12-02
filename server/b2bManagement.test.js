@@ -494,3 +494,49 @@ test('B2B delivery schedule route is reachable for Owner and rejects unauthorize
     app.db.close();
   }
 });
+
+test('Sales visit list: stores due on a date, biweekly only on their week, other Sales excluded', async () => {
+  const app = createApp({ dbPath: ':memory:', logger: () => {} });
+  seed(app);
+  try {
+    const owner = { id: 'owner', role: 'admin' };
+    app.b2bStores.appointSales(owner, 'sales');
+    const make = (name, schedule, assign = true) => {
+      let store = app.b2bStores.create(owner, newStore(name));
+      if (schedule)
+        store = app.b2bStores.setSchedule(owner, store.id, {
+          ...schedule,
+          revision: store.revision,
+        });
+      if (assign) app.b2bStores.assignSales(owner, store.id, 'sales');
+      return store.id;
+    };
+    // 2026-10-26 is a Monday.
+    const weekly = make('Toko Senin', { weekday: 1, intervalWeeks: 1, anchorDate: '2026-10-26' });
+    const biweekly = make('Toko Dua Mingguan', {
+      weekday: 1,
+      intervalWeeks: 2,
+      anchorDate: '2026-10-26',
+    });
+    const tuesday = make('Toko Selasa', { weekday: 2, intervalWeeks: 1, anchorDate: '2026-10-27' });
+    make('Toko Tanpa Jadwal', null);
+    make('Toko Sales Lain', { weekday: 1, intervalWeeks: 1, anchorDate: '2026-10-26' }, false);
+    const ids = async (date) =>
+      (await request(app, 'GET', '/api/b2b/stores?page=1&date=' + date, 'sales')).body.stores.map(
+        (store) => store.id,
+      );
+    assert.deepEqual(await ids('2026-11-02'), [weekly], 'biweekly store is off this Monday');
+    assert.deepEqual((await ids('2026-11-09')).sort(), [biweekly, weekly].sort());
+    assert.deepEqual(await ids('2026-11-03'), [tuesday]);
+    assert.deepEqual(await ids('2026-10-19'), [], 'nothing before the first scheduled day');
+    const all = (await request(app, 'GET', '/api/b2b/stores?page=1', 'sales')).body;
+    assert.equal(all.total, 4, 'without a date the Sales still sees every assigned store');
+    for (const bad of ['2026-13-01', '02-11-2026', 'x'])
+      assert.equal(
+        (await request(app, 'GET', '/api/b2b/stores?page=1&date=' + bad, 'sales')).status,
+        422,
+      );
+  } finally {
+    app.db.close();
+  }
+});

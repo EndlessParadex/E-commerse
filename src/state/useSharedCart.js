@@ -97,6 +97,20 @@ export default function useSharedCart(user, authLoading) {
       return null;
     }
   }, []);
+  // Sales visit list for one day. Returned, not stored: the shared store list and its count
+  // elsewhere on the page must not change when the Sales looks at another day.
+  const storesOn = useCallback(async (date, query = '', page = 1) => {
+    const payload = await request(
+      '/api/b2b/stores?page=' +
+        page +
+        '&q=' +
+        encodeURIComponent(query) +
+        '&date=' +
+        encodeURIComponent(date),
+    );
+    if (!Array.isArray(payload.stores)) throw new Error('Daftar toko tidak valid.');
+    return payload;
+  }, []);
   const loadCycles = useCallback(async (page = 1, target = selected.current) => {
     if (!target.storeId) return;
     try {
@@ -384,6 +398,7 @@ export default function useSharedCart(user, authLoading) {
       status === 'ready' && cart?.canEdit && !busy && !reading && !uncertain && !error,
     ),
     findStores,
+    storesOn,
     choose,
     loadCycles,
     olderEvents,

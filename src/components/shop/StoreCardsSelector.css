@@ -213,3 +213,57 @@
     padding: 13px;
   }
 }
+
+/* Sales visit days: a row of day tabs (scrolls sideways on a phone), then all stores. */
+.bam-visit-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.bam-visit-days [role='tab'] {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 88px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.bam-visit-days [role='tab'] strong {
+  color: var(--color-text-strong);
+  font-size: 0.875rem;
+}
+.bam-visit-days [role='tab'] small {
+  font-size: 0.75rem;
+}
+.bam-visit-days [role='tab']:hover {
+  border-color: var(--color-border-info-strong);
+}
+.bam-visit-days [role='tab'][aria-selected='true'] {
+  border-color: var(--color-link);
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.bam-visit-days [role='tab'][aria-selected='true'] strong {
+  color: var(--color-surface);
+}
+.bam-visit-days [role='tab']:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.bam-store-card-address {
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}

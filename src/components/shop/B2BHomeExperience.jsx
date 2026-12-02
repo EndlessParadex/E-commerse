@@ -132,11 +132,14 @@ export default function B2BHomeExperience({ shared, onCartMode, onDirectoryChang
           mode: 'personal',
         },
       ];
-  const selectStore = async (store) => {
+  // From a visit-day tab the cart opens for that day; otherwise for the next delivery.
+  const selectStore = async (store, visitDate) => {
     if (selecting || shared.busy || shared.uncertain || shared.reading) return;
     setSelecting(true);
     try {
-      const target = storeCartTarget(store, shared.selection?.date);
+      const target = visitDate
+        ? { storeId: store.id, date: visitDate }
+        : storeCartTarget(store, shared.selection?.date);
       const chosen = await shared.choose(target);
       if (!chosen) return;
       onCartMode?.('store');
@@ -152,6 +155,7 @@ export default function B2BHomeExperience({ shared, onCartMode, onDirectoryChang
         <StoreCardsSelector
           shared={shared}
           variant="page"
+          visitDays
           disabled={selecting}
           onChoose={selectStore}
           onClose={() => {

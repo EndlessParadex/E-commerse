@@ -38,7 +38,18 @@ const pageFilter = (params) => {
   const page = Number(params.get('page') || 1);
   if (query.length > 200 || !Number.isSafeInteger(page) || page < 1 || page > 100000)
     fail('Pencarian atau halaman tidak valid.');
-  return { query, page, pageSize: 25 };
+  // Optional visit date (YYYY-MM-DD): only stores whose fixed schedule falls on that day.
+  const date = params.get('date') || '';
+  if (
+    date &&
+    !(
+      /^20\d{2}-\d{2}-\d{2}$/.test(date) &&
+      Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
+      new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date
+    )
+  )
+    fail('Tanggal kunjungan tidak valid.');
+  return { query, page, pageSize: 25, date };
 };
 
 const validSchedule = (value) => {
@@ -344,7 +355,7 @@ export class B2BStoreRepository {
       }));
   }
   page(actor, params) {
-    const { query, page: requestedPage, pageSize } = pageFilter(params);
+    const { query, page: requestedPage, pageSize, date } = pageFilter(params);
     const where = ['s.active=1'];
     const args = [];
     if (actor.role !== 'admin') {
@@ -355,6 +366,14 @@ export class B2BStoreRepository {
     if (query) {
       where.push("instr(lower(s.store_name||' '||s.store_code||' '||s.phone),?)>0");
       args.push(query);
+    }
+    if (date) {
+      // The anchor is always on the schedule's weekday, so a date is due when it is on or
+      // after the anchor and a whole number of cycles (7 or 14 days) away from it.
+      where.push(`EXISTS(SELECT 1 FROM b2b_delivery_schedules d WHERE d.store_id=s.id
+        AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) >= 0
+        AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) % (d.interval_weeks*7) = 0)`);
+      args.push(date, date);
     }
     const from = 'FROM b2b_stores s WHERE ' + where.join(' AND ');
     const total = this.db.prepare('SELECT COUNT(*) AS n ' + from).get(...args).n;

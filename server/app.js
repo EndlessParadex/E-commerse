@@ -1374,7 +1374,7 @@ export function createApp({
             storeName.length > 100)
         )
           return sendError(res, 422, 'validation_error', {
-            form: 'Nama toko harus kosong atau berisi 2–100 karakter.',
+            form: 'Label alamat harus kosong atau berisi 2–100 karakter.',
           });
         const user = db
           .prepare('SELECT id,name,email,address,role FROM users WHERE id=?')

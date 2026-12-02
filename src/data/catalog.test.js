@@ -8,6 +8,7 @@ import {
   availableCategories,
   parseCatalogRoute,
   filterProducts,
+  rankSearchResults,
   filterCatalogProducts,
   searchHref,
 } from './catalog.js';
@@ -253,4 +254,31 @@ test('search preserves text, filters, sorting, and empty results', () => {
   assert.equal(filterProducts({ query: 'almond', categoryId: 'beauty' }).length, 0);
   assert.equal(filterProducts({ query: 'produk-tidak-ada' }).length, 0);
   assert.equal(filterProducts({ query: '  ' }).length, products.length);
+});
+
+test('search: a category name only matches from the start of a word', () => {
+  // "as" sits inside "Masakan", "Snack & Makanan" and "pedas"; those must not pull in
+  // products whose own name and brand do not contain it.
+  const names = filterCatalogProducts({ query: 'as' }).map((p) => p.baseName);
+  assert.ok(names.includes('Natural Body Wash'), 'name contains "as"');
+  assert.ok(names.includes('Keripik Singkong Balado'), 'brand "Rasa Contoh" contains "as"');
+  assert.ok(!names.includes('Bumbu Rendang Premium'), 'only the category "Masakan" contains "as"');
+  // A whole or starting category word still finds its products.
+  assert.ok(
+    filterCatalogProducts({ query: 'masak' }).some((p) => p.baseName === 'Bumbu Rendang Premium'),
+  );
+});
+
+test('search: results start with names that begin with the query', () => {
+  const ranked = rankSearchResults(filterCatalogProducts({ query: 'al' }), 'al').map(
+    (p) => p.baseName,
+  );
+  assert.ok(
+    ranked.indexOf('Almond Panggang Madu') < ranked.indexOf('Dark Chocolate Almond'),
+    'name start before word start',
+  );
+  assert.ok(
+    ranked.indexOf('Dark Chocolate Almond') < ranked.indexOf('Keripik Singkong Balado'),
+    'word start before a match inside a word',
+  );
 });

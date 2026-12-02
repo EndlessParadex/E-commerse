@@ -247,6 +247,37 @@
   line-height: 1.7;
   margin-top: 12px;
 }
+/* Quick picks for the address label; same pill style as the order filters. */
+.account-label-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.account-label-presets button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.account-label-presets button:hover {
+  border-color: var(--color-border-info-strong);
+}
+.account-label-presets button[aria-pressed='true'] {
+  background: var(--color-info-soft);
+  border-color: var(--color-border-info-strong);
+  color: var(--color-link);
+}
+.account-label-presets button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .account-address-preview {
   display: flex;
   align-items: start;

@@ -106,18 +106,18 @@ export default function AccountPage({ section = null }) {
     const nextErrors = validateShipping(values);
     const storeName = values.storeName.trim();
     if (storeName.length > 100 || (storeName.length > 0 && storeName.length < 2))
-      nextErrors.storeName = 'Nama toko harus kosong atau berisi 2–100 karakter.';
+      nextErrors.storeName = 'Label alamat harus kosong atau berisi 2–100 karakter.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       selectTab('address');
       document
         .getElementById(
-          nextErrors.storeName
-            ? 'account-store-name'
-            : nextErrors.namaToko
-              ? 'account-name'
-              : nextErrors.jalan
-                ? 'account-jalan'
+          nextErrors.namaToko
+            ? 'account-name'
+            : nextErrors.jalan
+              ? 'account-jalan'
+              : nextErrors.storeName && Object.keys(nextErrors).length === 1
+                ? 'account-store-name'
                 : 'account-desa',
         )
         ?.focus();
@@ -141,7 +141,7 @@ export default function AccountPage({ section = null }) {
       return;
     }
     setEdited(false);
-    setNotice('Informasi akun, nama toko, dan alamat berhasil diperbarui.');
+    setNotice('Alamat pengiriman berhasil diperbarui.');
   };
 
   if (authLoading)
@@ -172,8 +172,8 @@ export default function AccountPage({ section = null }) {
     {
       id: 'address',
       slug: 'alamat',
-      label: 'Data toko dan alamat',
-      description: 'Nama toko, penerima, dan alamat pengiriman',
+      label: 'Alamat pengiriman',
+      description: 'Penerima, alamat, dan label alamat',
       icon: 'address',
     },
     {
@@ -543,32 +543,7 @@ export default function AccountPage({ section = null }) {
                 <form onSubmit={save} noValidate>
                   <div className="account-panel-heading">
                     <h2>Alamat pengiriman</h2>
-                    <p>
-                      Nama toko tampil pada “Kirim ke”; nama penerima dan alamat tetap digunakan
-                      untuk checkout.
-                    </p>
-                  </div>
-                  <div className="account-field">
-                    <label htmlFor="account-store-name">Nama toko (opsional)</label>
-                    <input
-                      id="account-store-name"
-                      disabled={saving}
-                      type="text"
-                      maxLength={100}
-                      value={values.storeName}
-                      onChange={(event) => update('storeName', event.target.value)}
-                      placeholder="Contoh: Toko Endless"
-                      aria-invalid={Boolean(errors.storeName)}
-                      aria-describedby={errors.storeName ? 'account-store-name-error' : undefined}
-                    />
-                    {errors.storeName && (
-                      <p className="account-error" id="account-store-name-error">
-                        {errors.storeName}
-                      </p>
-                    )}
-                    <p className="account-profile-help">
-                      Kosongkan jika tidak memiliki toko. Nama pribadi tetap terpisah.
-                    </p>
+                    <p>Nama penerima dan alamat ini dipakai untuk checkout dan pengantaran.</p>
                   </div>
                   <div className="account-field">
                     <label htmlFor="account-name">Nama penerima</label>
@@ -607,6 +582,46 @@ export default function AccountPage({ section = null }) {
                       hint: 'account-profile-help',
                     }}
                   />
+                  <div className="account-field">
+                    <label htmlFor="account-store-name">Label alamat (opsional)</label>
+                    {/* Only names this address in "Kirim ke"; not printed on invoices. */}
+                    <div className="account-label-presets" role="group" aria-label="Pilihan cepat">
+                      {['Rumah', 'Toko', 'Gudang', 'Kantor'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={saving}
+                          aria-pressed={values.storeName.trim() === preset}
+                          onClick={() => update('storeName', preset)}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      id="account-store-name"
+                      disabled={saving}
+                      type="text"
+                      maxLength={100}
+                      value={values.storeName}
+                      onChange={(event) => update('storeName', event.target.value)}
+                      placeholder="Contoh: Rumah atau Toko Sinar Jaya"
+                      aria-invalid={Boolean(errors.storeName)}
+                      aria-describedby={
+                        errors.storeName
+                          ? 'account-store-name-error account-store-name-help'
+                          : 'account-store-name-help'
+                      }
+                    />
+                    {errors.storeName && (
+                      <p className="account-error" id="account-store-name-error">
+                        {errors.storeName}
+                      </p>
+                    )}
+                    <p className="account-profile-help" id="account-store-name-help">
+                      Ditampilkan di “Kirim ke” supaya alamat mudah dikenali.
+                    </p>
+                  </div>
                   {notice && (
                     <p
                       className={

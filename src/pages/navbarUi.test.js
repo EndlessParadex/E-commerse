@@ -112,6 +112,14 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
     });
     const options = [...navigation.querySelectorAll('#search-suggestion-list [role="option"]')];
     assert.ok(options.length > 0, 'typing lists suggestions');
+    assert.ok(options.length <= 6, 'at most six suggestions, the rest behind "Lihat semua"');
+    assert.ok(
+      options.every((option) => option.querySelector('.suggestion-thumb .bam-product-media')),
+      'each suggestion shows the product photo, not a repeated search icon',
+    );
+    const seeAll = navigation.querySelector('.search-see-all');
+    assert.ok(seeAll, 'a typed search offers all results');
+    assert.match(seeAll.getAttribute('href'), /^#\/cari\?q=a$/);
     assert.ok(
       options.every((option) => option.tabIndex === -1),
       'suggestions are not separate Tab stops',
@@ -133,6 +141,23 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
     await key('Escape');
     assert.equal(navigation.querySelector('#search-suggestion-list'), null);
     assert.equal(search.hasAttribute('aria-activedescendant'), false);
+    await act(async () => {
+      dom.location.hash = '#/pesanan';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
+    assert.equal(search.value, '', 'leaving for a non-search page clears the typed word');
+    await act(async () => {
+      dom.location.hash = '#/cari?q=balado';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
+    assert.equal(search.value, 'balado', 'a search results page shows its own query');
+    await act(async () => {
+      dom.location.hash = '#/';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
     assert.ok(navigation.querySelector('.secondary-navbar[aria-label="Navigasi belanja"]'));
     const bottom = navigation.querySelector('.mobile-bottom-navigation');
     assert.ok(bottom, 'mobile navigation is present for responsive CSS');

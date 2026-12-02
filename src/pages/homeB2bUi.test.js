@@ -34,6 +34,7 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     id: 'store-1',
     storeCode: 'TKB-000001',
     storeName: 'Toko Makmur',
+    address: 'Jl. Merdeka 5, Tanjungpandan',
     deliverySchedule: { anchorDate: '2026-10-19', weekday: 1, intervalWeeks: 1 },
   };
   const shared = (role, list, selection = {}) => ({
@@ -46,7 +47,19 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
       return true;
     },
     findStores: async () => null,
+    storesOn: async (date) => {
+      visitReads.push(date);
+      return date === emptyDay
+        ? { stores: [], total: 0, page: 1, pages: 1 }
+        : { stores: list, total: list.length, page: 1, pages: 1 };
+    },
   });
+  const visitReads = [];
+  const { wibToday } = await server.ssrLoadModule('/src/data/storeCartTarget.js');
+  const addDays = (iso, n) =>
+    new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const today = wibToday();
+  const emptyDay = addDays(today, 2);
   const modes = [];
   const chosen = [];
   const render = async (state) => {
@@ -91,12 +104,41 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     });
     assert.deepEqual(modes, ['personal'], 'memilih List Toko belum memindahkan keranjang');
     assert.ok(container.querySelector('.bam-store-selector.is-page'));
+    // Sales visits: one tab per day for the coming week, then every assigned store.
+    const tabs = () => [...container.querySelectorAll('.bam-visit-days [role="tab"]')];
+    assert.equal(tabs().length, 8);
+    assert.match(tabs()[0].textContent, /Hari ini/);
+    assert.match(tabs()[1].textContent, /Besok/);
+    assert.match(tabs().at(-1).textContent, /Semua toko/);
+    assert.equal(tabs()[0].getAttribute('aria-selected'), 'true', 'today is open first');
+    assert.equal(visitReads.at(-1), today, 'the list is read for today on the server');
+    await act(async () => {
+      tabs()[2].click();
+      await flush();
+    });
+    assert.equal(visitReads.at(-1), emptyDay);
+    assert.equal(container.querySelector('.bam-store-card'), null);
+    assert.match(
+      container.querySelector('.bam-store-selector-empty').textContent,
+      /Tidak ada toko terjadwal/,
+    );
+    await act(async () => {
+      tabs()[1].click();
+      await flush();
+    });
+    assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
     assert.ok(container.querySelector('.bam-store-card'));
+    assert.equal(
+      container.querySelector('.bam-store-card-address').textContent,
+      'Jl. Merdeka 5, Tanjungpandan',
+      'the Sales sees where the store is',
+    );
     await act(async () => {
       container.querySelector('.bam-store-card').click();
       await flush();
     });
     assert.equal(chosen[0].storeId, store.id);
+    assert.equal(chosen[0].date, addDays(today, 1), 'the cart opens for the visit day picked');
     assert.equal(modes.at(-1), 'store');
     assert.equal(dom.location.hash, '#/keranjang');
     await act(async () => {

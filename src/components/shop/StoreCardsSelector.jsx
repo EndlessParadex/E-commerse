@@ -4,6 +4,21 @@ import './StoreCardsSelector.css';
 import { wibToday } from '../../data/storeCartTarget';
 
 const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const addDays = (iso, n) =>
+  new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const shortDate = (iso) =>
+  new Date(iso + 'T00:00:00+07:00').toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Jakarta',
+  });
+const dayName = (iso, index) =>
+  index === 0
+    ? 'Hari ini'
+    : index === 1
+      ? 'Besok'
+      : weekdays[new Date(iso + 'T00:00:00Z').getUTCDay()];
+const emptyResult = { stores: [], total: 0, page: 1, pages: 1 };
 const formatted = (iso) =>
   iso
     ? new Date(iso + 'T00:00:00+07:00').toLocaleDateString('id-ID', {
@@ -25,12 +40,49 @@ export default function StoreCardsSelector({
   onClose,
   activeId = shared.selection?.storeId,
   disabled = false,
+  visitDays = false,
 }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const rootRef = useRef(null);
   const busy = disabled || loading || shared.busy || shared.reading || shared.uncertain;
-  const { stores = [], page = 1, pages = 1, total = 0 } = shared.stores || {};
+  // Sales visit tabs: the next seven days, each listing the stores scheduled that day
+  // (read from the server, so biweekly stores appear only on their week), then all stores.
+  const visitTabs = visitDays && typeof shared.storesOn === 'function';
+  const [today] = useState(wibToday);
+  const days = Array.from({ length: 7 }, (_, index) => addDays(today, index));
+  const [visitDate, setVisitDate] = useState(visitTabs ? today : '');
+  const [dayResult, setDayResult] = useState(null);
+  const [dayError, setDayError] = useState('');
+  const dayReadId = useRef(0);
+  const loadDay = async (date, pageNumber = 1, text = query) => {
+    const id = ++dayReadId.current;
+    setLoading(true);
+    try {
+      const result = await shared.storesOn(date, text.trim(), pageNumber);
+      if (id !== dayReadId.current) return;
+      setDayResult(result || emptyResult);
+      setDayError('');
+    } catch (failure) {
+      if (id !== dayReadId.current) return;
+      setDayResult(emptyResult);
+      setDayError(failure?.message || 'Daftar kunjungan belum dapat dimuat.');
+    } finally {
+      if (id === dayReadId.current) setLoading(false);
+    }
+  };
+  useEffect(() => {
+    if (visitTabs && visitDate) void loadDay(visitDate);
+    // Reload only when the day changes; searching reloads through the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitTabs, visitDate]);
+  const assigned = shared.stores || {};
+  const {
+    stores = [],
+    page = 1,
+    pages = 1,
+    total = 0,
+  } = visitDate ? dayResult || emptyResult : assigned;
   useEffect(() => {
     if (variant !== 'modal') return;
     const previouslyFocused = document.activeElement;
@@ -69,6 +121,7 @@ export default function StoreCardsSelector({
 
   const search = async (pageNumber = 1) => {
     if (busy) return;
+    if (visitDate) return loadDay(visitDate, pageNumber);
     setLoading(true);
     try {
       await shared.findStores(query.trim(), pageNumber);
@@ -83,9 +136,17 @@ export default function StoreCardsSelector({
     >
       <header className="bam-store-selector-heading">
         <div>
-          <p className="bam-store-selector-kicker">KERANJANG BERSAMA BAM</p>
-          <h2 id="bam-store-selector-title">{variant === 'modal' ? 'Ganti Toko' : 'Pilih Toko'}</h2>
-          <p>Pilih toko yang ditugaskan, kemudian buka keranjang toko tersebut.</p>
+          <p className="bam-store-selector-kicker">
+            {visitTabs ? 'KUNJUNGAN SALES' : 'KERANJANG BERSAMA BAM'}
+          </p>
+          <h2 id="bam-store-selector-title">
+            {variant === 'modal' ? 'Ganti Toko' : visitTabs ? 'Jadwal Kunjungan' : 'Pilih Toko'}
+          </h2>
+          <p>
+            {visitTabs
+              ? 'Pilih hari, lalu buka keranjang toko untuk tanggal pengiriman itu.'
+              : 'Pilih toko yang ditugaskan, kemudian buka keranjang toko tersebut.'}
+          </p>
         </div>
         {onClose && (
           <button type="button" className="bam-store-selector-close" onClick={onClose}>
@@ -93,6 +154,55 @@ export default function StoreCardsSelector({
           </button>
         )}
       </header>
+      {visitTabs && (
+        <div
+          className="bam-visit-days"
+          role="tablist"
+          aria-label="Hari kunjungan"
+          onKeyDown={(event) => {
+            const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+            if (!keys.includes(event.key)) return;
+            event.preventDefault();
+            const all = [...days, ''];
+            const at = all.indexOf(visitDate);
+            const next =
+              event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? all.length - 1
+                  : (at + (event.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length;
+            setVisitDate(all[next]);
+            event.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
+          }}
+        >
+          {days.map((date, index) => (
+            <button
+              key={date}
+              type="button"
+              role="tab"
+              id={'bam-visit-day-' + index}
+              aria-selected={visitDate === date}
+              aria-controls="bam-store-selector-grid"
+              tabIndex={visitDate === date ? 0 : -1}
+              onClick={() => setVisitDate(date)}
+            >
+              <strong>{dayName(date, index)}</strong>
+              <small>{shortDate(date)}</small>
+            </button>
+          ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!visitDate}
+            aria-controls="bam-store-selector-grid"
+            tabIndex={visitDate ? -1 : 0}
+            onClick={() => setVisitDate('')}
+          >
+            <strong>Semua toko</strong>
+            <small>{assigned.total ?? 0} toko</small>
+          </button>
+        </div>
+      )}
       <form
         className="bam-store-selector-search"
         onSubmit={(event) => {
@@ -117,13 +227,19 @@ export default function StoreCardsSelector({
         </div>
       </form>
       <p className="bam-store-selector-count" role="status">
-        {total} toko tersedia · Halaman {page} dari {pages}
+        {visitDate
+          ? `${total} toko dijadwalkan · ${dayName(visitDate, days.indexOf(visitDate))}, ${formatted(visitDate)}`
+          : `${total} toko tersedia · Halaman ${page} dari ${pages}`}
       </p>
-      <div className="bam-store-selector-grid">
+      <div
+        className="bam-store-selector-grid"
+        id="bam-store-selector-grid"
+        role={visitTabs ? 'tabpanel' : undefined}
+      >
         {stores.map((store) => {
           const active = store.id === activeId;
           const schedule = store.deliverySchedule;
-          const next = nextStoreDelivery(schedule, wibToday());
+          const next = visitDate || nextStoreDelivery(schedule, wibToday());
           return (
             <button
               key={store.id}
@@ -131,7 +247,7 @@ export default function StoreCardsSelector({
               className={'bam-store-card' + (active ? ' is-active' : '')}
               aria-label={'Buka keranjang ' + store.storeName + ', ' + store.storeCode}
               disabled={busy}
-              onClick={() => void onChoose(store)}
+              onClick={() => void onChoose(store, visitDate || undefined)}
             >
               <span className="bam-store-card-icon" aria-hidden="true">
                 ▣
@@ -139,6 +255,9 @@ export default function StoreCardsSelector({
               <span className="bam-store-card-copy">
                 <strong>{store.storeName}</strong>
                 <small>{store.storeCode}</small>
+                {visitTabs && store.address && (
+                  <span className="bam-store-card-address">{store.address}</span>
+                )}
                 <span>
                   {schedule
                     ? weekdays[schedule.weekday] +
@@ -146,7 +265,11 @@ export default function StoreCardsSelector({
                       (schedule.intervalWeeks === 2 ? 'Dua mingguan' : 'Mingguan')
                     : 'Jadwal belum ditetapkan'}
                 </span>
-                {next && <small>Pengiriman berikutnya: {formatted(next)}</small>}
+                {next && (
+                  <small>
+                    {visitDate ? 'Pengiriman' : 'Pengiriman berikutnya'}: {formatted(next)}
+                  </small>
+                )}
               </span>
               <span className="bam-store-card-end">
                 {active && <span className="bam-store-card-active">Aktif</span>}
@@ -158,9 +281,13 @@ export default function StoreCardsSelector({
       </div>
       {!stores.length && (
         <p className="bam-store-selector-empty">
-          {query
-            ? 'Tidak ada toko untuk pencarian ini. Coba nama atau kode lain.'
-            : 'Belum ada toko yang ditugaskan. Hubungi Admin atau Owner BAM.'}
+          {loading
+            ? 'Memuat daftar toko…'
+            : query
+              ? 'Tidak ada toko untuk pencarian ini. Coba nama atau kode lain.'
+              : visitDate
+                ? 'Tidak ada toko terjadwal pada hari ini.'
+                : 'Belum ada toko yang ditugaskan. Hubungi Admin atau Owner BAM.'}
         </p>
       )}
       {pages > 1 && (
@@ -180,9 +307,9 @@ export default function StoreCardsSelector({
           </button>
         </div>
       )}
-      {shared.error && (
+      {(dayError || shared.error) && (
         <p className="shop-warning" role="alert">
-          {shared.error}
+          {dayError || shared.error}
         </p>
       )}
     </section>

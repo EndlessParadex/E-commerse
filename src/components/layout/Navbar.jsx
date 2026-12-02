@@ -115,6 +115,9 @@ const Navbar = () => {
   const matchingProducts = showingHistory
     ? orderedBefore
     : filterProducts({ query: searchQuery }).slice(0, 8);
+  // With nothing typed and no order history there is nothing useful to suggest,
+  // so the panel stays closed instead of covering the page with the first products.
+  const suggestionsOpen = showSearchSuggestions && (showingHistory || searchQuery.trim() !== '');
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   // Returns the product route; callers (event handlers) navigate to it.
   const openSuggestion = (product) => {
@@ -281,7 +284,7 @@ const Navbar = () => {
 
           {/* Tengah: Search */}
           <form
-            className={`navbar-search${showSearchSuggestions ? ' is-active' : ''}`}
+            className={`navbar-search${suggestionsOpen ? ' is-active' : ''}`}
             ref={searchRef}
             onSubmit={(event) => {
               event.preventDefault();
@@ -326,10 +329,10 @@ const Navbar = () => {
               // Tab leaves the search instead of stepping through every suggestion.
               role="combobox"
               aria-autocomplete="list"
-              aria-expanded={showSearchSuggestions && matchingProducts.length > 0}
+              aria-expanded={suggestionsOpen && matchingProducts.length > 0}
               aria-controls="search-suggestion-list"
               aria-activedescendant={
-                showSearchSuggestions && activeSuggestion >= 0
+                suggestionsOpen && activeSuggestion >= 0
                   ? 'search-suggestion-' + activeSuggestion
                   : undefined
               }
@@ -351,7 +354,7 @@ const Navbar = () => {
                         ? count - 1
                         : current - 1,
                   );
-                } else if (event.key === 'Enter' && showSearchSuggestions) {
+                } else if (event.key === 'Enter' && suggestionsOpen) {
                   const product = matchingProducts[activeSuggestion];
                   if (!product) return;
                   event.preventDefault();
@@ -360,7 +363,7 @@ const Navbar = () => {
               }}
             />
 
-            {showSearchSuggestions && (
+            {suggestionsOpen && (
               <div className="search-suggestions">
                 {showingHistory && (
                   <p className="search-suggestion-heading" aria-hidden="true">

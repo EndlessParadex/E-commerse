@@ -99,8 +99,19 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
       search.focus();
       await settle();
     });
+    assert.ok(
+      !navigation.querySelector('.search-suggestions'),
+      'an empty box with no order history opens nothing over the page',
+    );
+    assert.equal(search.getAttribute('aria-expanded'), 'false');
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value').set;
+      setValue.call(search, 'a');
+      search.dispatchEvent(new dom.Event('input', { bubbles: true }));
+      await settle();
+    });
     const options = [...navigation.querySelectorAll('#search-suggestion-list [role="option"]')];
-    assert.ok(options.length > 0, 'focusing search lists suggestions');
+    assert.ok(options.length > 0, 'typing lists suggestions');
     assert.ok(
       options.every((option) => option.tabIndex === -1),
       'suggestions are not separate Tab stops',

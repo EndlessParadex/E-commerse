@@ -1455,7 +1455,7 @@
 }
 .navbar-search:focus-within {
   border-color: var(--color-link-bright);
-  box-shadow: 0 0 0 3px rgba(44, 126, 232, 0.11);
+  box-shadow: 0 0 0 2px var(--color-link-bright);
 }
 .navbar-actions {
   gap: 10px;
@@ -1491,7 +1491,8 @@
   color: var(--color-link-bright);
   background: var(--color-surface-soft);
 }
-.store-navigation :is(.navbar-catalog-link, .navbar-logo, .navbar-search input):focus-visible {
+/* The search input has no ring of its own: the rounded box shows focus via :focus-within. */
+.store-navigation :is(.navbar-catalog-link, .navbar-logo):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }

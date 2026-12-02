@@ -35,6 +35,7 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     storeCode: 'TKB-000001',
     storeName: 'Toko Makmur',
     address: 'Jl. Merdeka 5, Tanjungpandan',
+    phone: '+6281234567890',
     deliverySchedule: { anchorDate: '2026-10-19', weekday: 1, intervalWeeks: 1 },
   };
   const shared = (role, list, selection = {}) => ({
@@ -51,7 +52,15 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
       visitReads.push(date);
       return date === emptyDay
         ? { stores: [], total: 0, page: 1, pages: 1 }
-        : { stores: list, total: list.length, page: 1, pages: 1 };
+        : {
+            stores: list.map((item) => ({
+              ...item,
+              visit: { status: 'open', products: 2, packages: 5 },
+            })),
+            total: list.length,
+            page: 1,
+            pages: 1,
+          };
     },
   });
   const visitReads = [];
@@ -75,35 +84,11 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
   };
   try {
     await render(shared('sales', [store]));
-    assert.match(container.querySelector('h1').textContent, /toko pelanggan Anda/);
-    assert.ok(container.querySelector('.bam-role-home--sales'));
-    assert.match(container.querySelector('.bam-role-home-actions').textContent, /List Toko/);
-    assert.equal(container.querySelectorAll('.bam-role-home-card').length, 2);
-    assert.equal(
-      container.querySelector('.bam-role-home-card.is-stores').getAttribute('href'),
-      '#/',
-    );
-    assert.match(
-      container.querySelector('.bam-role-home-card.is-personal').textContent,
-      /Belanja biasa/,
-    );
-    assert.equal(
-      container.querySelector('.bam-role-home-card.is-personal').getAttribute('href'),
-      '#/cari?q=',
-    );
-    assert.doesNotMatch(container.textContent, /Toko Saya/);
-    assert.doesNotMatch(container.textContent, /masih dalam pengembangan/);
-    await act(async () => {
-      container
-        .querySelector('.bam-role-home-card.is-personal')
-        .dispatchEvent(new dom.MouseEvent('click', { bubbles: true, cancelable: true }));
-      container
-        .querySelector('.bam-role-home-card.is-stores')
-        .dispatchEvent(new dom.MouseEvent('click', { bubbles: true, cancelable: true }));
-      await flush();
-    });
-    assert.deepEqual(modes, ['personal'], 'memilih List Toko belum memindahkan keranjang');
-    assert.ok(container.querySelector('.bam-store-selector.is-page'));
+    // The Sales home is the visit schedule itself: no banner, promos or category rails.
+    assert.match(container.querySelector('h1').textContent, /Jadwal Kunjungan/);
+    assert.ok(container.querySelector('.bam-sales-home .bam-store-selector.is-home'));
+    assert.equal(container.querySelector('.bam-role-home-hero'), null);
+    assert.doesNotMatch(container.textContent, /Lengkapi kebutuhan|Toko Saya/);
     // Sales visits: one tab per day for the coming week, then every assigned store.
     const tabs = () => [...container.querySelectorAll('.bam-visit-days [role="tab"]')];
     assert.equal(tabs().length, 8);
@@ -127,24 +112,37 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
       await flush();
     });
     assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
-    assert.ok(container.querySelector('.bam-store-card'));
+    const card = container.querySelector('.bam-store-card');
     assert.equal(
-      container.querySelector('.bam-store-card-address').textContent,
+      card.querySelector('.bam-store-card-address').textContent,
       'Jl. Merdeka 5, Tanjungpandan',
       'the Sales sees where the store is',
     );
+    assert.match(card.querySelector('.bam-store-card-visit').textContent, /5 kemasan · 2 produk/);
+    assert.match(
+      container.querySelector('.bam-store-selector-count').textContent,
+      /1 toko · 1 keranjang terisi/,
+    );
+    assert.equal(
+      card.querySelector('.bam-store-card-wa').getAttribute('href'),
+      'https://wa.me/6281234567890',
+      'one tap to message the store',
+    );
     await act(async () => {
-      container.querySelector('.bam-store-card').click();
+      card.querySelector('.bam-store-card-main').click();
       await flush();
     });
     assert.equal(chosen[0].storeId, store.id);
     assert.equal(chosen[0].date, addDays(today, 1), 'the cart opens for the visit day picked');
     assert.equal(modes.at(-1), 'store');
     assert.equal(dom.location.hash, '#/keranjang');
+    const personal = container.querySelector('.bam-sales-home-links a[href="#/cari?q="]');
+    assert.match(personal.textContent, /Belanja pribadi/);
     await act(async () => {
-      container.querySelector('.bam-store-selector-close').click();
+      personal.dispatchEvent(new dom.MouseEvent('click', { bubbles: true, cancelable: true }));
       await flush();
     });
+    assert.equal(modes.at(-1), 'personal');
 
     await render({
       ...shared('buyer', [store], { storeId: store.id, date: '2026-10-26' }),
@@ -329,7 +327,7 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     assert.match(buyerCss, /prefers-reduced-motion: reduce/);
     assert.doesNotMatch(buyerCss, /\.bam-buyer-side-fact \+ \.bam-buyer-side-fact/);
     assert.doesNotMatch(buyerCss, /\.bam-buyer-side-menu > a \+ a/);
-    assert.match(home, /buyerDashboard \? \(/);
+    assert.match(home, /buyerDashboard \|\| salesHome \? \(/, 'store roles skip the promo home');
     assert.match(home, /<B2BHomeExperience shared=\{shared\} onCartMode=\{setCartMode\} \/>/);
   } finally {
     await act(async () => root.unmount());

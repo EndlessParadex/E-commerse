@@ -529,8 +529,33 @@ test('Sales visit list: stores due on a date, biweekly only on their week, other
     assert.deepEqual((await ids('2026-11-09')).sort(), [biweekly, weekly].sort());
     assert.deepEqual(await ids('2026-11-03'), [tuesday]);
     assert.deepEqual(await ids('2026-10-19'), [], 'nothing before the first scheduled day');
+    // Each store on a visit day carries the state of its cart for that date.
+    const cartId = 'cart-fixture';
+    app.db
+      .prepare(
+        "INSERT INTO cart_cycles(id,store_id,delivery_date,status,created_at,updated_at) VALUES(?,?,?,'open',1,1)",
+      )
+      .run(cartId, weekly, '2026-11-09');
+    for (const [product, quantity] of [
+      ['saus-mayo', 3],
+      ['kaldu-jamur', 2],
+    ])
+      app.db
+        .prepare('INSERT INTO cart_items(cart_id,product_id,quantity,snapshot) VALUES(?,?,?,?)')
+        .run(cartId, product, quantity, '{}');
+    const visits = Object.fromEntries(
+      (
+        await request(app, 'GET', '/api/b2b/stores?page=1&date=2026-11-09', 'sales')
+      ).body.stores.map((store) => [store.id, store.visit]),
+    );
+    assert.deepEqual(visits[weekly], { status: 'open', products: 2, packages: 5 });
+    assert.deepEqual(visits[biweekly], { status: 'empty', products: 0, packages: 0 });
     const all = (await request(app, 'GET', '/api/b2b/stores?page=1', 'sales')).body;
     assert.equal(all.total, 4, 'without a date the Sales still sees every assigned store');
+    assert.ok(
+      all.stores.every((store) => !('visit' in store)),
+      'no cart state without a day',
+    );
     for (const bad of ['2026-13-01', '02-11-2026', 'x'])
       assert.equal(
         (await request(app, 'GET', '/api/b2b/stores?page=1&date=' + bad, 'sales')).status,

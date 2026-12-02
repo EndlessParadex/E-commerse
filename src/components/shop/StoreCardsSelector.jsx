@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import './StoreCardsSelector.css';
 import { wibToday } from '../../data/storeCartTarget';
+import { normalizeWhatsApp } from '../../state/whatsappModel';
 
 const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const addDays = (iso, n) =>
@@ -19,6 +20,19 @@ const dayName = (iso, index) =>
       ? 'Besok'
       : weekdays[new Date(iso + 'T00:00:00Z').getUTCDay()];
 const emptyResult = { stores: [], total: 0, page: 1, pages: 1 };
+const whatsAppHref = (phone) => {
+  const number = normalizeWhatsApp(phone || '');
+  return number ? 'https://wa.me/' + number.slice(1) : '';
+};
+// State of the store's cart on the visit day, from the server's date-filtered list.
+const visitLabel = (visit) =>
+  !visit || visit.status === 'empty'
+    ? 'Keranjang belum diisi'
+    : visit.status === 'open'
+      ? `Keranjang: ${visit.packages} kemasan · ${visit.products} produk`
+      : visit.status === 'locked'
+        ? 'Keranjang dikunci · menunggu Admin'
+        : 'Sudah difinalisasi Admin';
 const formatted = (iso) =>
   iso
     ? new Date(iso + 'T00:00:00+07:00').toLocaleDateString('id-ID', {
@@ -129,6 +143,9 @@ export default function StoreCardsSelector({
       setLoading(false);
     }
   };
+  // On the Sales home the schedule is the page itself, so its title is the page heading.
+  const Heading = variant === 'home' ? 'h1' : 'h2';
+  const filled = stores.filter((store) => store.visit && store.visit.status !== 'empty').length;
   const content = (
     <section
       className={'bam-store-selector is-' + variant}
@@ -137,11 +154,11 @@ export default function StoreCardsSelector({
       <header className="bam-store-selector-heading">
         <div>
           <p className="bam-store-selector-kicker">
-            {visitTabs ? 'KUNJUNGAN SALES' : 'KERANJANG BERSAMA BAM'}
+            {visitTabs ? 'AREA SALES BAM' : 'KERANJANG BERSAMA BAM'}
           </p>
-          <h2 id="bam-store-selector-title">
+          <Heading id="bam-store-selector-title">
             {variant === 'modal' ? 'Ganti Toko' : visitTabs ? 'Jadwal Kunjungan' : 'Pilih Toko'}
-          </h2>
+          </Heading>
           <p>
             {visitTabs
               ? 'Pilih hari, lalu buka keranjang toko untuk tanggal pengiriman itu.'
@@ -216,7 +233,9 @@ export default function StoreCardsSelector({
             id="bam-store-query"
             type="search"
             maxLength="200"
-            placeholder="Contoh: Nusantara atau TKB-000002"
+            placeholder={
+              visitTabs ? 'Cari nama atau kode toko' : 'Contoh: Nusantara atau TKB-000002'
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             disabled={busy}
@@ -228,7 +247,7 @@ export default function StoreCardsSelector({
       </form>
       <p className="bam-store-selector-count" role="status">
         {visitDate
-          ? `${total} toko dijadwalkan · ${dayName(visitDate, days.indexOf(visitDate))}, ${formatted(visitDate)}`
+          ? `${total} toko · ${filled} keranjang terisi · ${dayName(visitDate, days.indexOf(visitDate))}, ${formatted(visitDate)}`
           : `${total} toko tersedia · Halaman ${page} dari ${pages}`}
       </p>
       <div
@@ -240,42 +259,95 @@ export default function StoreCardsSelector({
           const active = store.id === activeId;
           const schedule = store.deliverySchedule;
           const next = visitDate || nextStoreDelivery(schedule, wibToday());
-          return (
-            <button
-              key={store.id}
-              type="button"
-              className={'bam-store-card' + (active ? ' is-active' : '')}
-              aria-label={'Buka keranjang ' + store.storeName + ', ' + store.storeCode}
-              disabled={busy}
-              onClick={() => void onChoose(store, visitDate || undefined)}
-            >
-              <span className="bam-store-card-icon" aria-hidden="true">
-                ▣
-              </span>
-              <span className="bam-store-card-copy">
-                <strong>{store.storeName}</strong>
-                <small>{store.storeCode}</small>
-                {visitTabs && store.address && (
-                  <span className="bam-store-card-address">{store.address}</span>
-                )}
-                <span>
-                  {schedule
-                    ? weekdays[schedule.weekday] +
-                      ' · ' +
-                      (schedule.intervalWeeks === 2 ? 'Dua mingguan' : 'Mingguan')
-                    : 'Jadwal belum ditetapkan'}
+          const scheduleLabel = schedule
+            ? weekdays[schedule.weekday] +
+              ' · ' +
+              (schedule.intervalWeeks === 2 ? 'Dua mingguan' : 'Mingguan')
+            : 'Jadwal belum ditetapkan';
+          const copy = (
+            <span className="bam-store-card-copy">
+              <strong>{store.storeName}</strong>
+              <small>{store.storeCode}</small>
+              {visitTabs && store.address && (
+                <span className="bam-store-card-address">{store.address}</span>
+              )}
+              <span>{scheduleLabel}</span>
+              {next && (
+                <small>
+                  {visitDate ? 'Pengiriman' : 'Pengiriman berikutnya'}: {formatted(next)}
+                </small>
+              )}
+              {visitDate && (
+                <span className={'bam-store-card-visit is-' + (store.visit?.status || 'empty')}>
+                  {visitLabel(store.visit)}
                 </span>
-                {next && (
-                  <small>
-                    {visitDate ? 'Pengiriman' : 'Pengiriman berikutnya'}: {formatted(next)}
-                  </small>
-                )}
-              </span>
-              <span className="bam-store-card-end">
+              )}
+            </span>
+          );
+          if (!visitTabs)
+            return (
+              <button
+                key={store.id}
+                type="button"
+                className={'bam-store-card' + (active ? ' is-active' : '')}
+                aria-label={'Buka keranjang ' + store.storeName + ', ' + store.storeCode}
+                disabled={busy}
+                onClick={() => void onChoose(store, undefined)}
+              >
+                <span className="bam-store-card-icon" aria-hidden="true">
+                  ▣
+                </span>
+                {copy}
+                <span className="bam-store-card-end">
+                  {active && <span className="bam-store-card-active">Aktif</span>}
+                  <span aria-hidden="true">→</span>
+                </span>
+              </button>
+            );
+          // Visit card: open the cart, or message the store; two actions, never nested.
+          const wa = whatsAppHref(store.phone);
+          return (
+            <article
+              key={store.id}
+              className={'bam-store-card is-visit' + (active ? ' is-active' : '')}
+            >
+              <button
+                type="button"
+                className="bam-store-card-main"
+                aria-label={'Isi keranjang ' + store.storeName + ', ' + store.storeCode}
+                disabled={busy}
+                onClick={() => void onChoose(store, visitDate || undefined)}
+              >
+                <span className="bam-store-card-icon" aria-hidden="true">
+                  ▣
+                </span>
+                {copy}
+              </button>
+              <div className="bam-store-card-actions">
                 {active && <span className="bam-store-card-active">Aktif</span>}
-                <span aria-hidden="true">→</span>
-              </span>
-            </button>
+                {wa && (
+                  <a
+                    className="bam-store-card-wa"
+                    href={wa}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={'WhatsApp ' + store.storeName}
+                  >
+                    WhatsApp
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="bam-store-card-open"
+                  disabled={busy}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onClick={() => void onChoose(store, visitDate || undefined)}
+                >
+                  Isi keranjang →
+                </button>
+              </div>
+            </article>
           );
         })}
       </div>

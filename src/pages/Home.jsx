@@ -33,9 +33,10 @@ export default function Home({ catalog = null }) {
   const b2bHome =
     !catalog && shared?.status === 'ready' && ['sales', 'buyer', 'owner'].includes(shared.role);
   const buyerDashboard = b2bHome && ['buyer', 'owner'].includes(shared.role);
+  // Store roles get their own home: buyers a storefront dashboard, Sales the visit schedule.
+  const salesHome = b2bHome && shared.role === 'sales';
   const personalHome = !catalog && !b2bHome;
   const [filterOpen, setFilterOpen] = useState(false);
-  const [storeDirectory, setStoreDirectory] = useState(false);
   if (!catalog && shared?.enabled && shared.status === 'loading')
     return (
       <div className="home-container" role="status">
@@ -95,24 +96,16 @@ export default function Home({ catalog = null }) {
           'home-container home-landing' +
           (b2bHome ? ' home-landing--role' : '') +
           (buyerDashboard ? ' home-landing--buyer-dashboard' : '') +
-          (personalHome ? ' home-landing--personal' : '') +
-          (storeDirectory && b2bHome && shared?.role === 'sales' ? ' is-store-directory' : '')
+          (salesHome ? ' home-landing--sales' : '') +
+          (personalHome ? ' home-landing--personal' : '')
         }
       >
-        {buyerDashboard ? (
+        {buyerDashboard || salesHome ? (
           <B2BHomeExperience shared={shared} onCartMode={setCartMode} />
         ) : (
           <>
             <div className="home-feature-rail" aria-label="Banner dan pilihan promo BAM">
-              {b2bHome ? (
-                <B2BHomeExperience
-                  shared={shared}
-                  onCartMode={setCartMode}
-                  onDirectoryChange={setStoreDirectory}
-                />
-              ) : (
-                <PromoCarousel />
-              )}
+              <PromoCarousel />
               <VerticalPromoPanel personal={personalHome} />
             </div>
             <StoreBenefits />

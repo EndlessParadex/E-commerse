@@ -232,7 +232,12 @@ test('account website: buyer security summary, admin password settings, registra
     await submit('.auth-card form');
     await wait(() => dom.location.hash === '#/');
     await route('/akun', () => container.querySelector('#account-tab-security'));
-    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli Website');
+    // Every role shows the same thing in the header: the first name, full name on hover.
+    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli');
+    assert.equal(
+      container.querySelector('.account-trigger-name').getAttribute('title'),
+      'Pembeli Website',
+    );
     const accountCenter = container.querySelector('.account-premium');
     assert.ok(accountCenter, 'Premium Account Center is visible for signed-in accounts');
     assert.match(
@@ -481,7 +486,7 @@ test('account website: buyer security summary, admin password settings, registra
       await settle();
     });
     await wait(() => !container.querySelector('.account-trigger img'));
-    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli Website');
+    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli');
     await act(async () => {
       container.querySelector('#account-tab-security').click();
       await settle();

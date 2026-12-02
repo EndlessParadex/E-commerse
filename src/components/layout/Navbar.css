@@ -2000,9 +2000,6 @@
   .store-navigation.is-b2b-context .shop-actions [data-kind='account'] {
     display: flex;
   }
-  .store-navigation.is-b2b-context .account-trigger-name {
-    display: none;
-  }
   .store-navigation.is-b2b-context .b2b-header-cart {
     gap: 7px;
   }

@@ -161,8 +161,9 @@ export default function ShopActions({ onOpen }) {
                   (authLoading ? (
                     <span className="auth-skeleton auth-skeleton--name" aria-hidden="true" />
                   ) : (
+                    // First name only, for every role; the full name is on hover.
                     <span className="account-trigger-name" title={user?.name || 'Guest'}>
-                      {user?.name || 'Guest'}
+                      {user?.name?.trim().split(/\s+/)[0] || 'Guest'}
                     </span>
                   ))}
                 {count > 0 && (

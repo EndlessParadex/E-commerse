@@ -236,7 +236,12 @@ dialog {
   }
   select:not([multiple]):not([size])::picker(select) {
     box-sizing: border-box;
-    max-height: min(310px, 45vh);
+    /* Chrome's default opens the list on whichever side has more room, so a field in the
+       lower half of the screen opened upward over its own label and the header. Open
+       below first and shrink to the room left there; only with under 180px below does
+       the list overflow and flip above the field. */
+    position-try-order: normal;
+    max-height: min(310px, max(calc(100% - 12px), 180px));
     min-width: 0;
     overflow-y: auto;
     padding: 6px;

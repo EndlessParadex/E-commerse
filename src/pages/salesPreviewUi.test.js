@@ -33,21 +33,23 @@ test('Sales preview: Owner/Admin see one Sales home, read only', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (path) => {
     reads.push(String(path));
-    const body = String(path).startsWith('/api/b2b/sales')
-      ? {
-          sales: [
-            { id: 'sales-1', name: 'Sales Satu', assignedStores: 1 },
-            { id: 'sales-2', name: 'Sales Dua', assignedStores: 0 },
-          ],
-        }
-      : {
-          stores: String(path).includes('sales=sales-1')
-            ? [{ ...store, visit: { status: 'empty', products: 0, packages: 0 } }]
-            : [],
-          total: String(path).includes('sales=sales-1') ? 1 : 0,
-          page: 1,
-          pages: 1,
-        };
+    const body = String(path).startsWith('/api/b2b/visit-summary')
+      ? { days: [] }
+      : String(path).startsWith('/api/b2b/sales')
+        ? {
+            sales: [
+              { id: 'sales-1', name: 'Sales Satu', assignedStores: 1 },
+              { id: 'sales-2', name: 'Sales Dua', assignedStores: 0 },
+            ],
+          }
+        : {
+            stores: String(path).includes('sales=sales-1')
+              ? [{ ...store, visit: { status: 'empty', products: 0, packages: 0 } }]
+              : [],
+            total: String(path).includes('sales=sales-1') ? 1 : 0,
+            page: 1,
+            pages: 1,
+          };
     return { ok: true, status: 200, json: async () => body };
   };
   const server = await createServer(serverConfig);
@@ -82,14 +84,20 @@ test('Sales preview: Owner/Admin see one Sales home, read only', async () => {
       reads.some((url) => url.includes('sales=sales-1') && url.includes('date=' + wibToday())),
       'today is read for the chosen Sales',
     );
-    // Same visit page as the Sales sees, but nothing can be changed from here.
-    assert.ok(container.querySelector('.bam-store-selector.is-preview .bam-visit-days'));
-    const card = container.querySelector('.bam-store-card');
+    assert.ok(
+      reads.some(
+        (url) => url.startsWith('/api/b2b/visit-summary') && url.includes('sales=sales-1'),
+      ),
+      'day-tab counts are for the chosen Sales',
+    );
+    // Same visit board as the Sales sees, but nothing can be changed from here.
+    assert.ok(container.querySelector('.sales-board.is-read-only .sales-board-days'));
+    assert.equal(container.querySelector('.sales-board h2').textContent, 'Jadwal Kunjungan');
+    const card = container.querySelector('.sales-card');
     assert.ok(card, 'the Sales store is listed');
-    assert.equal(card.querySelector('.bam-store-card-main').disabled, true);
-    assert.equal(card.querySelector('.bam-store-card-open'), null, 'no "Isi keranjang" here');
+    assert.equal(card.querySelector('.sales-card-go'), null, 'no cart button here');
     assert.equal(
-      card.querySelector('.bam-store-card-wa').getAttribute('href'),
+      card.querySelector('.sales-card-wa').getAttribute('href'),
       'https://wa.me/6281234567890',
     );
     await act(async () => {

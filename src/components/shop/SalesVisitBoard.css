@@ -1,0 +1,438 @@
+/* Sales visit board. The navy header is the BAM brand colour (the site theme-color). */
+.sales-board {
+  --sales-board-navy: #0b2b51;
+  --sales-board-navy-soft: #16406f;
+  --sales-board-on-navy: #ffffff;
+  --sales-board-on-navy-muted: #c7d6ea;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+/* Header: title, today's progress, and the day tabs. */
+.sales-board-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 24px;
+  padding: clamp(18px, 3vw, 28px) clamp(16px, 3vw, 28px) 0;
+  background: var(--sales-board-navy);
+  color: var(--sales-board-on-navy);
+}
+.sales-board-kicker {
+  margin: 0;
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.sales-board-intro :is(h1, h2) {
+  margin: 4px 0 6px;
+  color: var(--sales-board-on-navy);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+.sales-board-intro p:last-child {
+  margin: 0;
+  color: var(--sales-board-on-navy-muted);
+  font-size: 0.875rem;
+}
+.sales-board-progress {
+  align-self: start;
+  min-width: 200px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.sales-board-progress p {
+  margin: 0 0 8px;
+  color: var(--sales-board-on-navy-muted);
+  font-size: 0.8rem;
+}
+.sales-board-progress strong {
+  color: var(--sales-board-on-navy);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.sales-board-progress-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.sales-board-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #7dd3fc;
+}
+
+.sales-board-days {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 0;
+  scrollbar-width: thin;
+}
+.sales-board-days [role='tab'] {
+  flex: 0 0 auto;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 104px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--sales-board-navy-soft);
+  color: var(--sales-board-on-navy-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sales-board-days [role='tab'] strong {
+  color: var(--sales-board-on-navy);
+  font-size: 0.875rem;
+}
+.sales-board-days [role='tab'] small {
+  font-size: 0.72rem;
+}
+.sales-board-days [role='tab'][aria-selected='true'] {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+.sales-board-days [role='tab'][aria-selected='true'] strong {
+  color: var(--color-link);
+}
+.sales-board-days [role='tab']:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: -3px;
+}
+.sales-board-dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+.sales-board-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+}
+.sales-board-dots i.is-filled {
+  background: #38bdf8;
+  opacity: 1;
+}
+
+/* Body: search, status filters, date line, cards. */
+.sales-board-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(16px, 3vw, 24px) clamp(16px, 3vw, 28px) clamp(18px, 3vw, 28px);
+}
+.sales-board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.sales-board-search {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.sales-board-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  color: var(--color-text);
+  font: inherit;
+}
+.sales-board-search input:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.sales-board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sales-board-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sales-board-filters button span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.sales-board-filters button[aria-pressed='true'] {
+  border-color: var(--sales-board-navy);
+  background: var(--sales-board-navy);
+  color: var(--sales-board-on-navy);
+}
+.sales-board-filters button[aria-pressed='true'] span {
+  background: rgba(255, 255, 255, 0.2);
+}
+.sales-board-filters button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-board-meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sales-board-grid {
+  display: grid;
+  /* At most three columns on a wide screen, so the two card buttons always fit. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 14px;
+}
+.sales-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 3px 12px #0f172a08;
+}
+.sales-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sales-card-top small {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.sales-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.sales-card-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sales-card.is-empty .sales-card-badge {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+}
+.sales-card.is-open .sales-card-badge {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+}
+.sales-card.is-locked .sales-card-badge {
+  background: var(--color-warning-pill);
+  color: var(--color-warning-text);
+}
+.sales-card.is-finalized .sales-card-badge {
+  background: var(--color-success-pill);
+  color: var(--color-success-text);
+}
+.sales-card h3 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sales-card-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.sales-card-address svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.sales-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sales-card-chips span {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.sales-card-cart {
+  margin: 2px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+.sales-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.sales-card-wa,
+.sales-card-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sales-card-wa {
+  flex: 0 1 auto;
+  border: 1px solid var(--color-success-border);
+  background: var(--color-surface);
+  color: var(--color-success-text);
+}
+.sales-card-go {
+  flex: 1 1 auto;
+  border: 1px solid var(--color-link);
+  background: var(--color-surface);
+  color: var(--color-link);
+}
+.sales-card-go.is-primary {
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.sales-card-go:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.sales-card-wa:focus-visible,
+.sales-card-go:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-board-empty {
+  margin: 0;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.sales-board-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.sales-board-pagination button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .sales-board {
+    border-radius: 16px;
+  }
+  .sales-board-intro p:last-child {
+    display: none;
+  }
+  .sales-board-progress {
+    min-width: 0;
+    padding: 8px 12px;
+    text-align: right;
+  }
+  .sales-board-progress p {
+    margin-bottom: 6px;
+    font-size: 0.7rem;
+  }
+  .sales-board-progress strong {
+    display: block;
+    font-size: 1.3rem;
+  }
+  .sales-board-days [role='tab'] {
+    min-width: 92px;
+    padding: 8px 12px;
+  }
+  .sales-board-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sales-board-filters button {
+    flex: 0 0 auto;
+  }
+  /* WhatsApp becomes an icon button so the main action keeps its full label. */
+  .sales-card-wa span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sales-card-wa {
+    width: 44px;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sales-board * {
+    transition: none;
+  }
+}

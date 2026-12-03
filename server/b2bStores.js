@@ -40,17 +40,18 @@ const pageFilter = (params) => {
     fail('Pencarian atau halaman tidak valid.');
   // Optional visit date (YYYY-MM-DD): only stores whose fixed schedule falls on that day.
   const date = params.get('date') || '';
-  if (
-    date &&
-    !(
-      /^20\d{2}-\d{2}-\d{2}$/.test(date) &&
-      Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
-      new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date
-    )
-  )
-    fail('Tanggal kunjungan tidak valid.');
+  if (date && !isIsoDate(date)) fail('Tanggal kunjungan tidak valid.');
   return { query, page, pageSize: 25, date };
 };
+const isIsoDate = (date) =>
+  /^20\d{2}-\d{2}-\d{2}$/.test(date) &&
+  Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
+  new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
+// A store is due on a date when it is on or after the schedule's anchor (always on the
+// schedule's weekday) and a whole number of cycles (7 or 14 days) away from it.
+const DUE_ON_DATE = `EXISTS(SELECT 1 FROM b2b_delivery_schedules d WHERE d.store_id=s.id
+  AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) >= 0
+  AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) % (d.interval_weeks*7) = 0)`;
 
 const validSchedule = (value) => {
   const day = value?.weekday;
@@ -354,18 +355,15 @@ export class B2BStoreRepository {
         owner: this.storeOwner(row.id),
       }));
   }
-  page(actor, params) {
-    const { query, page: requestedPage, pageSize, date } = pageFilter(params);
+  /** Which stores an actor may list: members/assigned Sales, or all for staff (optionally
+   * narrowed to one Sales for the Owner/Admin preview). Shared by the list and the summary. */
+  storeScope(actor, params) {
     const where = ['s.active=1'];
     const args = [];
     if (actor.role !== 'admin') {
       where.push(`((?=0 AND EXISTS(SELECT 1 FROM b2b_store_members m WHERE m.store_id=s.id AND m.user_id=?))
         OR EXISTS(SELECT 1 FROM b2b_sales_assignments a WHERE a.store_id=s.id AND a.sales_user_id=?))`);
       args.push(Number(this.isSales(actor.id)), actor.id, actor.id);
-    }
-    if (query) {
-      where.push("instr(lower(s.store_name||' '||s.store_code||' '||s.phone),?)>0");
-      args.push(query);
     }
     // Owner/Admin preview of one Sales: the same stores and visit days that Sales sees.
     const salesId = params.get('sales') || '';
@@ -378,12 +376,17 @@ export class B2BStoreRepository {
       );
       args.push(salesId);
     }
+    return { where, args };
+  }
+  page(actor, params) {
+    const { query, page: requestedPage, pageSize, date } = pageFilter(params);
+    const { where, args } = this.storeScope(actor, params);
+    if (query) {
+      where.push("instr(lower(s.store_name||' '||s.store_code||' '||s.phone),?)>0");
+      args.push(query);
+    }
     if (date) {
-      // The anchor is always on the schedule's weekday, so a date is due when it is on or
-      // after the anchor and a whole number of cycles (7 or 14 days) away from it.
-      where.push(`EXISTS(SELECT 1 FROM b2b_delivery_schedules d WHERE d.store_id=s.id
-        AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) >= 0
-        AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) % (d.interval_weeks*7) = 0)`);
+      where.push(DUE_ON_DATE);
       args.push(date, date);
     }
     const from = 'FROM b2b_stores s WHERE ' + where.join(' AND ');
@@ -409,6 +412,27 @@ export class B2BStoreRepository {
       pageSize,
       pages,
       role: this.role(actor),
+    };
+  }
+  /** Seven visit days from `from`: stores due each day and how many already have a cart
+   * with items (or one already locked or finalized). One request for all day tabs. */
+  visitSummary(actor, params) {
+    const from = params.get('from') || '';
+    if (!isIsoDate(from)) fail('Tanggal kunjungan tidak valid.');
+    const { where, args } = this.storeScope(actor, params);
+    const statement = this.db.prepare(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(EXISTS(SELECT 1 FROM cart_cycles c
+        WHERE c.store_id=s.id AND c.delivery_date=?
+        AND (c.status<>'open' OR EXISTS(SELECT 1 FROM cart_items i WHERE i.cart_id=c.id)))),0) AS filled
+      FROM b2b_stores s WHERE ${[...where, DUE_ON_DATE].join(' AND ')}`,
+    );
+    const start = Date.parse(from + 'T00:00:00Z');
+    return {
+      days: Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(start + index * 86400000).toISOString().slice(0, 10);
+        const row = statement.get(date, ...args, date, date);
+        return { date, total: row.total, filled: row.filled };
+      }),
     };
   }
   /** The shared cart of one store for a visit day: empty, open, locked or finalized. */

@@ -53,15 +53,26 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
       return date === emptyDay
         ? { stores: [], total: 0, page: 1, pages: 1 }
         : {
-            stores: list.map((item) => ({
-              ...item,
-              visit: { status: 'open', products: 2, packages: 5 },
-            })),
+            // One empty cart and one being filled: empty first, then by status.
+            stores: [
+              { ...list[0], visit: { status: 'open', products: 2, packages: 5 } },
+              ...list.slice(1).map((item) => ({
+                ...item,
+                visit: { status: 'empty', products: 0, packages: 0 },
+              })),
+            ],
             total: list.length,
             page: 1,
             pages: 1,
           };
     },
+    visitSummary: async (from) => ({
+      days: Array.from({ length: 7 }, (_, index) => ({
+        date: addDays(from, index),
+        total: index === 2 ? 0 : 2,
+        filled: index === 2 ? 0 : 1,
+      })),
+    }),
   });
   const visitReads = [];
   const { wibToday } = await server.ssrLoadModule('/src/data/storeCartTarget.js');
@@ -83,53 +94,84 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     });
   };
   try {
-    await render(shared('sales', [store]));
-    // The Sales home is the visit schedule itself: no banner, promos or category rails.
+    const warung = {
+      ...store,
+      id: 'store-2',
+      storeCode: 'TKB-000002',
+      storeName: 'Warung Harapan',
+      phone: '',
+    };
+    await render(shared('sales', [store, warung]));
+    // The Sales home is the visit board: no banner, promos or category rails.
     assert.match(container.querySelector('h1').textContent, /Jadwal Kunjungan/);
-    assert.ok(container.querySelector('.bam-sales-home .bam-store-selector.is-home'));
+    assert.ok(container.querySelector('.bam-sales-home .sales-board'));
     assert.equal(container.querySelector('.bam-role-home-hero'), null);
     assert.doesNotMatch(container.textContent, /Lengkapi kebutuhan|Toko Saya/);
-    // Sales visits: one tab per day for the coming week, then every assigned store.
-    const tabs = () => [...container.querySelectorAll('.bam-visit-days [role="tab"]')];
+    const tabs = () => [...container.querySelectorAll('.sales-board-days [role="tab"]')];
     assert.equal(tabs().length, 8);
     assert.match(tabs()[0].textContent, /Hari ini/);
+    assert.match(tabs()[0].textContent, /2 toko/, 'each day tab shows its store count');
     assert.match(tabs()[1].textContent, /Besok/);
     assert.match(tabs().at(-1).textContent, /Semua toko/);
     assert.equal(tabs()[0].getAttribute('aria-selected'), 'true', 'today is open first');
     assert.equal(visitReads.at(-1), today, 'the list is read for today on the server');
+    assert.match(
+      container.querySelector('.sales-board-progress').textContent,
+      /1\/2 keranjang sudah diisi/,
+    );
+    // Not filled yet comes first; each card offers the next step for its cart.
+    const cards = () => [...container.querySelectorAll('.sales-card')];
+    assert.deepEqual(
+      cards().map((card) => card.querySelector('h3').textContent),
+      ['Warung Harapan', 'Toko Makmur'],
+    );
+    assert.match(cards()[0].querySelector('.sales-card-badge').textContent, /Belum diisi/);
+    assert.match(cards()[0].querySelector('.sales-card-go').textContent, /Isi keranjang/);
+    assert.ok(cards()[0].querySelector('.sales-card-go.is-primary'));
+    assert.match(cards()[1].querySelector('.sales-card-badge').textContent, /Sedang diisi/);
+    assert.match(cards()[1].querySelector('.sales-card-go').textContent, /Lanjutkan keranjang/);
+    assert.match(cards()[1].querySelector('.sales-card-cart').textContent, /5 kemasan · 2 produk/);
+    assert.equal(
+      cards()[1].querySelector('.sales-card-address').textContent,
+      'Jl. Merdeka 5, Tanjungpandan',
+    );
+    assert.equal(
+      cards()[1].querySelector('.sales-card-wa').getAttribute('href'),
+      'https://wa.me/6281234567890',
+    );
+    assert.equal(cards()[0].querySelector('.sales-card-wa'), null, 'no number, no WhatsApp');
+    // Status filters narrow the list.
+    const filterButton = (label) =>
+      [...container.querySelectorAll('.sales-board-filters button')].find((button) =>
+        button.textContent.startsWith(label),
+      );
+    assert.match(filterButton('Belum diisi').textContent, /1/);
+    await act(async () => {
+      filterButton('Sedang diisi').click();
+      await flush();
+    });
+    assert.deepEqual(
+      cards().map((card) => card.querySelector('h3').textContent),
+      ['Toko Makmur'],
+    );
     await act(async () => {
       tabs()[2].click();
       await flush();
     });
     assert.equal(visitReads.at(-1), emptyDay);
-    assert.equal(container.querySelector('.bam-store-card'), null);
+    assert.equal(cards().length, 0);
     assert.match(
-      container.querySelector('.bam-store-selector-empty').textContent,
+      container.querySelector('.sales-board-empty').textContent,
       /Tidak ada toko terjadwal/,
+      'changing day resets the filter',
     );
     await act(async () => {
       tabs()[1].click();
       await flush();
     });
     assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
-    const card = container.querySelector('.bam-store-card');
-    assert.equal(
-      card.querySelector('.bam-store-card-address').textContent,
-      'Jl. Merdeka 5, Tanjungpandan',
-      'the Sales sees where the store is',
-    );
-    assert.match(card.querySelector('.bam-store-card-visit').textContent, /5 kemasan · 2 produk/);
-    assert.match(
-      container.querySelector('.bam-store-selector-count').textContent,
-      /1 toko · 1 keranjang terisi/,
-    );
-    assert.equal(
-      card.querySelector('.bam-store-card-wa').getAttribute('href'),
-      'https://wa.me/6281234567890',
-      'one tap to message the store',
-    );
     await act(async () => {
-      card.querySelector('.bam-store-card-main').click();
+      cards()[1].querySelector('.sales-card-go').click();
       await flush();
     });
     assert.equal(chosen[0].storeId, store.id);

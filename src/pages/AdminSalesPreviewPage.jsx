@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { accountApi } from '../components/account/accountApi';
-import StoreCardsSelector from '../components/shop/StoreCardsSelector';
+import SalesVisitBoard from '../components/shop/SalesVisitBoard';
 import './AdminSalesPreviewPage.css';
 
 const storesPath = (salesId, { date = '', query = '', page = 1 } = {}) =>
@@ -66,19 +66,30 @@ export default function AdminSalesPreviewPage() {
     (date, query = '', page = 1) => accountApi(storesPath(salesId, { date, query, page })),
     [salesId],
   );
+  const visitSummary = useCallback(
+    (from) =>
+      accountApi(
+        '/api/b2b/visit-summary?from=' +
+          encodeURIComponent(from) +
+          '&sales=' +
+          encodeURIComponent(salesId),
+      ),
+    [salesId],
+  );
   const preview = useMemo(
     () => ({
       role: 'sales',
       stores: assigned || { stores: [], total: 0, page: 1, pages: 1 },
       selection: {},
       storesOn,
+      visitSummary,
       findStores,
       busy: false,
       reading: false,
       uncertain: false,
       error: '',
     }),
-    [assigned, storesOn, findStores],
+    [assigned, storesOn, visitSummary, findStores],
   );
   const chosen = sales?.find((item) => item.id === salesId);
 
@@ -126,14 +137,7 @@ export default function AdminSalesPreviewPage() {
         </p>
       )}
       <div className="sales-preview-frame">
-        <StoreCardsSelector
-          key={salesId}
-          shared={preview}
-          variant="preview"
-          visitDays
-          readOnly
-          onChoose={() => {}}
-        />
+        <SalesVisitBoard key={salesId} shared={preview} readOnly headingLevel={2} />
       </div>
     </section>
   );

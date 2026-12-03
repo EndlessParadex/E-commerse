@@ -1,14 +1,10 @@
 /* Sales home: the visit schedule first, then a quiet link to personal shopping. */
 .bam-sales-home {
   display: grid;
-  /* minmax(0, 1fr): the sideways-scrolling day tabs must not widen the page on a phone. */
+  /* minmax(0, 1fr): the sideways-scrolling day tabs must not widen the page on a phone.
+     No frame of its own: the visit board is the card. */
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  padding: clamp(18px, 3vw, 32px);
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  background: var(--color-surface);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
 }
 .bam-role-home-quick {
   display: flex;
@@ -35,8 +31,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border);
+  padding: 0 8px;
   color: var(--color-text-secondary);
   font-size: 0.8rem;
 }
@@ -51,9 +46,8 @@
   text-decoration: none;
 }
 @media (max-width: 700px) {
-  .bam-sales-home {
-    padding: 16px;
-    border-radius: 16px;
+  .bam-sales-home-links {
+    padding-inline: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

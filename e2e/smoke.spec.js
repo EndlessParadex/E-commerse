@@ -71,8 +71,8 @@ test('tamu: beranda tanpa harga, isi toko meminta masuk/daftar, lalu kembali ke 
   expect(catalog.edits.flatMap((draft) => draft.variants).every((v) => v.price === null)).toBe(
     true,
   );
-  // The search box suggests products, without prices.
-  await page.getByRole('combobox', { name: 'Cari produk' }).click();
+  // The search box suggests products, without prices. An empty box stays closed, so type first.
+  await page.getByRole('combobox', { name: 'Cari produk' }).fill('sa');
   await expect(page.locator('#search-suggestion-list')).toBeVisible();
   await expect(page.locator('#search-suggestion-list')).not.toContainText(/Rp\s?\d/);
   await page.keyboard.press('Escape');

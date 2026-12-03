@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import StoreCardsSelector from './StoreCardsSelector';
+import SalesVisitBoard from './SalesVisitBoard';
 import { storeCartTarget } from '../../data/storeCartTarget';
 import StoreBuyerDashboard from './StoreBuyerDashboard';
 import './B2BHomeExperience.css';
@@ -42,13 +42,7 @@ export default function B2BHomeExperience({ shared, onCartMode }) {
           <span aria-hidden="true">→</span>
         </a>
       )}
-      <StoreCardsSelector
-        shared={shared}
-        variant="home"
-        visitDays
-        disabled={selecting}
-        onChoose={selectStore}
-      />
+      <SalesVisitBoard shared={shared} onChoose={selectStore} />
       <nav className="bam-sales-home-links" aria-label="Akses lain Sales">
         <a href="#/cari?q=" onClick={() => onCartMode?.('personal')}>
           Belanja pribadi <span aria-hidden="true">→</span>

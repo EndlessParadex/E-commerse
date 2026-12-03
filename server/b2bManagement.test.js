@@ -614,3 +614,58 @@ test('Sales preview: Owner/Admin read one Sales visit list; Sales and buyers can
     app.db.close();
   }
 });
+
+test('Visit summary: stores and filled carts for seven days, scoped like the store list', async () => {
+  const app = createApp({ dbPath: ':memory:', logger: () => {} });
+  seed(app);
+  try {
+    const owner = { id: 'owner', role: 'admin' };
+    app.b2bStores.appointSales(owner, 'sales');
+    app.b2bStores.appointSales(owner, 'other');
+    const make = (name, weekday, anchorDate, salesId, intervalWeeks = 1) => {
+      let store = app.b2bStores.create(owner, newStore(name));
+      store = app.b2bStores.setSchedule(owner, store.id, {
+        weekday,
+        intervalWeeks,
+        anchorDate,
+        revision: store.revision,
+      });
+      app.b2bStores.assignSales(owner, store.id, salesId);
+      return store.id;
+    };
+    // 2026-11-02 is a Monday.
+    const filled = make('Toko Senin A', 1, '2026-10-26', 'sales');
+    make('Toko Senin B', 1, '2026-10-26', 'sales');
+    make('Toko Selasa', 2, '2026-10-27', 'sales');
+    make('Toko Dua Mingguan', 1, '2026-11-09', 'sales', 2);
+    make('Toko Sales Lain', 1, '2026-10-26', 'other');
+    app.db
+      .prepare(
+        "INSERT INTO cart_cycles(id,store_id,delivery_date,status,created_at,updated_at) VALUES('c1',?,'2026-11-02','open',1,1)",
+      )
+      .run(filled);
+    app.db
+      .prepare(
+        "INSERT INTO cart_items(cart_id,product_id,quantity,snapshot) VALUES('c1','p',2,'{}')",
+      )
+      .run();
+    const summary = async (query, actor) =>
+      request(app, 'GET', '/api/b2b/visit-summary?from=2026-11-02' + query, actor);
+    const mine = (await summary('', 'sales')).body.days;
+    assert.equal(mine.length, 7);
+    assert.deepEqual(mine[0], { date: '2026-11-02', total: 2, filled: 1 });
+    assert.deepEqual(mine[1], { date: '2026-11-03', total: 1, filled: 0 });
+    assert.deepEqual(mine[6], { date: '2026-11-08', total: 0, filled: 0 });
+    // Owner previewing that Sales gets the same numbers; without it, every store.
+    assert.deepEqual((await summary('&sales=sales', 'owner')).body.days, mine);
+    assert.equal((await summary('', 'owner')).body.days[0].total, 3);
+    assert.equal((await summary('&sales=sales', 'sales')).status, 403);
+    assert.equal((await summary('', 'buyer')).body.days[0].total, 0);
+    assert.equal(
+      (await request(app, 'GET', '/api/b2b/visit-summary?from=2026-02-30', 'sales')).status,
+      422,
+    );
+  } finally {
+    app.db.close();
+  }
+});

@@ -111,6 +111,11 @@ export default function useSharedCart(user, authLoading) {
     if (!Array.isArray(payload.stores)) throw new Error('Daftar toko tidak valid.');
     return payload;
   }, []);
+  // Store and filled-cart counts for the seven visit-day tabs, in one request.
+  const visitSummary = useCallback(
+    (from) => request('/api/b2b/visit-summary?from=' + encodeURIComponent(from)),
+    [],
+  );
   const loadCycles = useCallback(async (page = 1, target = selected.current) => {
     if (!target.storeId) return;
     try {
@@ -399,6 +404,7 @@ export default function useSharedCart(user, authLoading) {
     ),
     findStores,
     storesOn,
+    visitSummary,
     choose,
     loadCycles,
     olderEvents,

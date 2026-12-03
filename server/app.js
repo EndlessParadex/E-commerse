@@ -692,6 +692,7 @@ export function createApp({
       if (
         path === '/api/b2b/stores' ||
         path === '/api/b2b/sales' ||
+        path === '/api/b2b/visit-summary' ||
         path === '/api/b2b/accounts' ||
         path === '/api/b2b/sales/appoint' ||
         path === '/api/b2b/stores/create' ||
@@ -745,6 +746,12 @@ export function createApp({
           );
           return json(res, 200, { store: updated });
         }
+        if (req.method === 'GET' && path === '/api/b2b/visit-summary')
+          return json(
+            res,
+            200,
+            b2bStores.visitSummary(actor, new URL(req.url, 'http://bam.local').searchParams),
+          );
         if (req.method === 'GET' && path === '/api/b2b/sales')
           return json(res, 200, { sales: b2bStores.salesList(actor) });
         if (req.method === 'POST' && path === '/api/b2b/stores/create') {

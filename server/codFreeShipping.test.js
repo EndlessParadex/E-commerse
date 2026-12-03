@@ -76,6 +76,7 @@ test('COD gratis: total final saat checkout, stok dicadangkan, langsung diproses
     const completed = app.workflow.update(admin, order.id, {
       action: 'complete',
       revision: shipped.revision,
+      received: shipped.total,
     });
     assert.equal(completed.status, 'completed');
     assert.equal(completed.payment.status, 'paid');

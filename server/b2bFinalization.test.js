@@ -695,6 +695,7 @@ test('B2B snapshots preserve prices, packaging, store and images; shipping/compl
     const completed = app.workflow.update(actors.owner, order.id, {
       action: 'complete',
       revision: 1,
+      received: shipped.total,
     });
     assert.equal(completed.payment.status, 'paid');
     assert.equal(completed.inventoryReserved, false);

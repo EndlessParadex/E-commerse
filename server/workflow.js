@@ -10,6 +10,7 @@ import { withNotificationEvent } from '../src/state/orderNotifications.js';
 import { normalizeReservationPolicy } from './securityPolicy.js';
 import { MAX_ITEM_QUANTITY } from '../src/data/orderLimits.js';
 import { freeQuantity, promotionLabel } from '../src/data/promotions.js';
+import { receivedError, settleCOD } from '../src/data/codSettlement.js';
 
 const fail = (message, status = 422, code = 'validation_error') => {
   throw new CatalogError(message, status, code);
@@ -48,6 +49,21 @@ export class WorkflowRepository {
     db.exec(
       'CREATE TABLE IF NOT EXISTS inventory_stats (stock_key TEXT PRIMARY KEY REFERENCES inventory(stock_key), sold_units INTEGER NOT NULL DEFAULT 0 CHECK(sold_units>=0), reserved_units INTEGER NOT NULL DEFAULT 0 CHECK(reserved_units>=0)); CREATE TABLE IF NOT EXISTS workflow_v30_migrations (id INTEGER PRIMARY KEY CHECK(id=1))',
     );
+    // Money actually received for an order. Rows are only ever added: a mistake is fixed with a
+    // correction row, so the history of who recorded what, and when, stays intact.
+    db.exec(`CREATE TABLE IF NOT EXISTS order_payments (
+        id INTEGER PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id),
+        kind TEXT NOT NULL CHECK(kind IN ('cod_received','debt_payment','correction')),
+        amount INTEGER NOT NULL CHECK(amount<>0),
+        note TEXT,
+        recorded_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS order_payments_order ON order_payments(order_id,id);
+      CREATE TRIGGER IF NOT EXISTS order_payments_no_update BEFORE UPDATE ON order_payments
+        BEGIN SELECT RAISE(ABORT,'order_payments is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS order_payments_no_delete BEFORE DELETE ON order_payments
+        BEGIN SELECT RAISE(ABORT,'order_payments is append-only'); END;`);
     this.transaction(() => {
       const first = !db.prepare('SELECT id FROM workflow_meta WHERE id=1').get();
       this.ensureInventory(first && company.snapshot().mode === 'demo' ? 120 : 0);
@@ -119,6 +135,13 @@ export class WorkflowRepository {
         'INSERT INTO inventory_events(stock_key,actor_id,order_id,action,delta,available_after,created_at) VALUES(?,?,?,?,?,?,?)',
       )
       .run(key, actor, order, action, delta, row.available, this.now());
+  }
+  recordPayment(orderId, kind, amount, actor, time, note = null) {
+    this.db
+      .prepare(
+        'INSERT INTO order_payments(order_id,kind,amount,note,recorded_by,created_at) VALUES(?,?,?,?,?,?)',
+      )
+      .run(orderId, kind, amount, note, actor, time);
   }
   writeOrder(order) {
     this.db
@@ -954,13 +977,39 @@ export class WorkflowRepository {
             fail('Pesanan harus dikirim terlebih dahulu.', 409, 'invalid_status');
           for (const row of order.inventory) this.adjustStats(row.key, -row.units, row.units);
           order.inventoryReserved = false;
+          // COD is not assumed paid: Admin records the cash the driver received. Anything short
+          // of the total stays owed by the store, due after the store's credit period.
+          let settlement = null;
+          let note = null;
+          if (isCOD(order)) {
+            const problem = receivedError(order.total, body.received);
+            if (problem) fail(problem, 422, 'received_invalid');
+            note = body.note ? text(body.note, 2, 200, 'Catatan') : null;
+            settlement = settleCOD(order.total, body.received, time);
+          }
           order.status = 'completed';
           order.shipping.deliveredAt = time;
-          if (isCOD(order)) {
-            order.payment.status = 'paid';
-            order.payment.paidAt = time;
+          if (settlement) {
+            order.payment.status = settlement.status;
+            order.payment.received = settlement.received;
             order.payment.recordedBy = user.id;
             order.payment.simulation = false;
+            if (settlement.status === 'paid') order.payment.paidAt = time;
+            else {
+              order.payment.balance = settlement.balance;
+              order.payment.creditDays = settlement.creditDays;
+              order.payment.dueAt = settlement.dueAt;
+              if (note) order.payment.creditNote = note;
+            }
+            if (settlement.received > 0)
+              this.recordPayment(
+                order.id,
+                'cod_received',
+                settlement.received,
+                user.id,
+                time,
+                note,
+              );
           }
           kind = 'orderCompleted';
         } else fail('Tindakan tidak tersedia.');

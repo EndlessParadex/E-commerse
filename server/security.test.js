@@ -235,7 +235,11 @@ test('COD confirmation: admin-only, expires once, confirmed/shipped orders survi
     time += 86400000;
     app.workflow.tick();
     assert.equal(app.workflow.get(bob, shipped.id).status, 'shipped');
-    app.workflow.update(admin, shipped.id, { action: 'complete', revision: 3 });
+    app.workflow.update(admin, shipped.id, {
+      action: 'complete',
+      revision: 3,
+      received: shipped.total,
+    });
     assert.equal(app.workflow.stock().stock[key].soldUnits, 1);
   } finally {
     app.db.close();

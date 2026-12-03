@@ -19,6 +19,13 @@ export const invoiceFilename = (order) =>
 
 export function invoicePaymentStatus(order) {
   if (order.payment?.status === 'paid') return 'Lunas';
+  // COD delivered with part or all of it owed by the store.
+  if (order.payment?.status === 'credit')
+    return (
+      'Belum lunas · sisa ' +
+      rupiah(order.payment.balance) +
+      (order.payment.dueAt ? ', jatuh tempo ' + date(order.payment.dueAt) : '')
+    );
   return order.payment?.groupId === 'cod' ? 'Bayar saat barang diterima' : 'Menunggu pembayaran';
 }
 

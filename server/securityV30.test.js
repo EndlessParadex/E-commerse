@@ -824,7 +824,11 @@ test('public stock can hide exact counts and publish coarse sales; materialized 
       courier: 'Fixture',
       trackingNumber: 'TEST-001',
     });
-    app.workflow.update(admin, current.id, { action: 'complete', revision: current.revision });
+    app.workflow.update(admin, current.id, {
+      action: 'complete',
+      revision: current.revision,
+      received: current.total,
+    });
     const settings = app.company.snapshot();
     app.company.save({
       ...settings,

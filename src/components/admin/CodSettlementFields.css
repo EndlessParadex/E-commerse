@@ -1,0 +1,110 @@
+.cod-settle {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.cod-settle-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--color-text-muted);
+}
+.cod-settle-total strong {
+  color: var(--color-text);
+  font-size: 1.375rem;
+}
+.cod-settle-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cod-settle-modes button {
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cod-settle-modes button.is-active {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: #ffffff;
+}
+.cod-settle-amount > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 2px solid var(--color-action);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.cod-settle-amount > span:focus-within {
+  box-shadow: 0 0 0 4px rgba(23, 105, 232, 0.16);
+}
+/* The wrapper draws the box; undo the dialog's own input border and focus ring here. */
+/* The id outranks the dialog's generic input rule (.bam-confirm-dialog input:not(...)). */
+.cod-settle .cod-settle-amount #cod-settle-amount {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  outline: none;
+}
+.cod-settle-summary {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-muted, rgba(148, 163, 184, 0.08));
+}
+.cod-settle-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cod-settle-summary dt {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.cod-settle-summary dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 800;
+}
+.cod-settle-summary dd.is-debt {
+  color: #9a3412;
+}
+.cod-settle-summary dd.is-clear {
+  color: #166534;
+}
+@media (max-width: 420px) {
+  .cod-settle-modes {
+    grid-template-columns: 1fr;
+  }
+}
+/* The focus ring is drawn around the whole Rp box (focus-within above), not inside it. */
+.cod-settle .cod-settle-amount #cod-settle-amount:focus-visible {
+  outline: none;
+}
+.cod-settle-amount > span:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}

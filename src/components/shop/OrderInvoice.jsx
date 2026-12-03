@@ -7,6 +7,7 @@ import './Commerce.css';
 import { shortOrderNumber } from '../../data/orderListPresentation';
 import { INVOICE_PAPER, printPageCss } from '../../data/printPaper';
 import { freeOf } from '../../data/orderFree';
+import { orderCredit } from '../../data/codSettlement';
 
 export default function OrderInvoice({ order }) {
   const company = useCompany();
@@ -20,6 +21,7 @@ export default function OrderInvoice({ order }) {
   const finalized = order.commerceVersion !== 31 || shipping.quoted === true;
   const cod = payment.groupId === 'cod';
   const paid = payment.status === 'paid';
+  const credit = orderCredit(order);
   const paymentLabel = cod ? 'Bayar di Tempat (COD)' : payment.label || 'Pembayaran toko';
   const totalSavings = order.items.reduce(
     (sum, item) => sum + (invoiceDiscount(item)?.savings || 0),
@@ -27,9 +29,11 @@ export default function OrderInvoice({ order }) {
   );
   const paymentStatus = paid
     ? 'Sudah dibayar'
-    : cod
-      ? 'Belum dibayar — saat barang diterima'
-      : 'Belum dikonfirmasi dibayar';
+    : credit
+      ? 'Belum lunas — sisa ' + rupiah(credit.balance) + ', jatuh tempo ' + dateLabel(credit.dueAt)
+      : cod
+        ? 'Belum dibayar — saat barang diterima'
+        : 'Belum dikonfirmasi dibayar';
 
   const invoice = (
     <article
@@ -182,7 +186,15 @@ export default function OrderInvoice({ order }) {
               : cod
                 ? paid
                   ? 'Pembayaran COD sudah tercatat.'
-                  : 'Bayar total pesanan saat barang diterima, sesuai rincian pesanan ini.'
+                  : credit
+                    ? 'Barang sudah diterima. Diterima ' +
+                      rupiah(credit.received) +
+                      ', sisa ' +
+                      rupiah(credit.balance) +
+                      ' dibayar paling lambat ' +
+                      dateLabel(credit.dueAt) +
+                      '.'
+                    : 'Bayar total pesanan saat barang diterima, sesuai rincian pesanan ini.'
                 : order.total !== order.subtotal
                   ? 'Total akhir mengikuti biaya yang telah disepakati saat pesanan dibuat.'
                   : 'Rincian pembayaran mengikuti status dan metode pada pesanan ini.'}

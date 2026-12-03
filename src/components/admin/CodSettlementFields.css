@@ -12,7 +12,7 @@
 }
 .cod-settle-total strong {
   color: var(--color-text);
-  font-size: 1.375rem;
+  font-size: 1.625rem;
 }
 .cod-settle-modes {
   display: grid;
@@ -32,9 +32,10 @@
   cursor: pointer;
 }
 .cod-settle-modes button.is-active {
-  border-color: var(--color-action);
-  background: var(--color-action);
+  border-color: transparent;
+  background: var(--future-button);
   color: #ffffff;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--color-action) 28%, transparent);
 }
 .cod-settle-amount > span {
   display: flex;

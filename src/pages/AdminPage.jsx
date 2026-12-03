@@ -5,6 +5,7 @@ import { DeliveryContext } from '../state/useDelivery';
 import AdminEmailPage from './AdminEmailPage';
 import AdminAccountsPage from './AdminAccountsPage';
 import AdminApprovalsPage from './AdminApprovalsPage';
+import AdminReceivablesPage from './AdminReceivablesPage';
 import AdminB2BStoresPage from './AdminB2BStoresPage';
 import AdminSalesPreviewPage from './AdminSalesPreviewPage';
 import AdminReviewsPage from './AdminReviewsPage';
@@ -92,6 +93,7 @@ const navigationGroups = [
     items: [
       { view: 'overview', label: 'Dashboard', href: '#/admin' },
       { view: 'orders', label: 'Pesanan', href: '#/admin/pesanan' },
+      { view: 'receivables', label: 'Piutang', href: '#/admin/piutang' },
       { view: 'deliveries', label: 'Daftar antar', href: '#/admin/antar' },
       { view: 'stock', label: 'Stok', href: '#/admin/stok' },
     ],
@@ -397,6 +399,7 @@ export default function AdminPage({ view = 'overview' }) {
     banners: 'Atur banner di bagian atas beranda: teks, tujuan, gambar, dan jadwal tampil.',
     promotions: 'Atur promo beli X gratis Y per SKU, jadwal, dan laporan barang gratis.',
     deliveries: 'Pesanan per sopir per hari, siap dicetak untuk pengantaran.',
+    receivables: 'Uang yang masih harus dibayar toko atas pesanan COD, dan jatuh temponya.',
     stock: workflowUsesServer
       ? 'Periksa dan perbarui stok setiap ukuran produk.'
       : 'Kelola stok produk pada pratinjau frontend.',
@@ -415,6 +418,7 @@ export default function AdminPage({ view = 'overview' }) {
     promotions: 'Promo beli gratis',
     deliveries: 'Daftar antar sopir',
     orders: 'Pesanan toko',
+    receivables: 'Piutang toko',
     stock: 'Stok produk',
     company: 'Pengaturan perusahaan',
     email: 'Pengaturan email',
@@ -764,7 +768,9 @@ export default function AdminPage({ view = 'overview' }) {
             ✓ {notice}
           </p>
         )}
-        {view === 'deliveries' ? (
+        {view === 'receivables' ? (
+          <AdminReceivablesPage key={delivery?.user?.id} />
+        ) : view === 'deliveries' ? (
           <AdminDeliveriesPage />
         ) : view === 'reviews' ? (
           <AdminReviewsPage />

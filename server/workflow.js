@@ -985,7 +985,7 @@ export class WorkflowRepository {
             const problem = receivedError(order.total, body.received);
             if (problem) fail(problem, 422, 'received_invalid');
             note = body.note ? text(body.note, 2, 200, 'Catatan') : null;
-            settlement = settleCOD(order.total, body.received, time);
+            settlement = settleCOD(order.total, body.received, time, this.creditDaysFor?.(order));
           }
           order.status = 'completed';
           order.shipping.deliveredAt = time;

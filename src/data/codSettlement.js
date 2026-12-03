@@ -54,3 +54,14 @@ export function receivedFromForm(total, form) {
   if (error) return { received: null, error };
   return { received, error: '' };
 }
+
+/** A due date as a day, e.g. "9 Des" (with the year when it is not this year). */
+export function dueLabel(value, now = Date.now()) {
+  const date = new Date(value);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(date);
+}

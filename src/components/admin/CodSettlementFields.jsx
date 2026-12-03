@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { rupiah, dateLabel } from '../shop/shopPresentation';
-import { DAY_MS, DEFAULT_CREDIT_DAYS, receivedFromForm } from '../../data/codSettlement';
+import { rupiah } from '../shop/shopPresentation';
+import { DAY_MS, DEFAULT_CREDIT_DAYS, dueLabel, receivedFromForm } from '../../data/codSettlement';
 import './CodSettlementFields.css';
 
 const MODES = [
@@ -13,7 +13,13 @@ const MODES = [
  * "Barang sampai" for a COD order: how much the driver actually received. The rest becomes the
  * store's debt, due after the credit period.
  */
-export default function CodSettlementFields({ total, value, onChange, disabled }) {
+export default function CodSettlementFields({
+  total,
+  value,
+  onChange,
+  disabled,
+  creditDays = DEFAULT_CREDIT_DAYS,
+}) {
   // The due date shown is counted from when the dialog opened, like the server counts it on save.
   const [now] = useState(() => Date.now());
   const { received, error } = receivedFromForm(total, value);
@@ -23,7 +29,7 @@ export default function CodSettlementFields({ total, value, onChange, disabled }
     <div className="cod-settle">
       <div className="cod-settle-total">
         <span>Total tagihan</span>
-        <strong>{rupiah(total)}</strong>
+        <strong className="bam-num">{rupiah(total)}</strong>
       </div>
       <div className="cod-settle-modes" role="group" aria-label="Cara bayar saat barang sampai">
         {MODES.map(([mode, label]) => (
@@ -69,17 +75,17 @@ export default function CodSettlementFields({ total, value, onChange, disabled }
         <dl className="cod-settle-summary">
           <div>
             <dt>Dibayar sekarang</dt>
-            <dd>{rupiah(received)}</dd>
+            <dd className="bam-num">{rupiah(received)}</dd>
           </div>
           <div>
             <dt>Jadi utang</dt>
-            <dd className={debt > 0 ? 'is-debt' : 'is-clear'}>{rupiah(debt)}</dd>
+            <dd className={'bam-num ' + (debt > 0 ? 'is-debt' : 'is-clear')}>{rupiah(debt)}</dd>
           </div>
           {debt > 0 && (
             <div>
               <dt>Jatuh tempo</dt>
               <dd>
-                {dateLabel(now + DEFAULT_CREDIT_DAYS * DAY_MS)} · {DEFAULT_CREDIT_DAYS} hari
+                {dueLabel(now + creditDays * DAY_MS)} · {creditDays} hari
               </dd>
             </div>
           )}

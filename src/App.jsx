@@ -85,6 +85,7 @@ function App() {
     '/admin/banner': 'banners',
     '/admin/promo': 'promotions',
     '/admin/pesanan': 'orders',
+    '/admin/piutang': 'receivables',
     '/admin/antar': 'deliveries',
     '/admin/stok': 'stock',
     '/admin/perusahaan': 'company',

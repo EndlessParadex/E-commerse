@@ -43,6 +43,7 @@ import { createWhatsAppBusinessSender } from './whatsappBusiness.js';
 import { OrderDelivery } from './orderDelivery.js';
 import { RegistrationNotices } from './registrationNotices.js';
 import { RegistrationSettings } from './registrationSettings.js';
+import { Receivables } from './receivables.js';
 import { DeliveryScheduleRepository } from './deliverySchedules.js';
 import { ReviewRepository } from './reviews.js';
 import { PersonalCartRepository } from './personalCarts.js';
@@ -399,6 +400,7 @@ export function createApp({
   workflow.promotions = promotions;
   const accounts = new AccountRepository(db, now);
   const b2bStores = new B2BStoreRepository(db, now);
+  const receivables = new Receivables(db, workflow, { now });
   const deliverySchedules = new DeliveryScheduleRepository(db, b2bStores, now);
   workflow.deliverySnapshot = (user) => deliverySchedules.snapshot(user);
   const sharedCarts = new SharedCartRepository(db, catalog, b2bStores, now, b2bCutoff);
@@ -867,6 +869,33 @@ export function createApp({
         return sendError(res, 405, 'method_not_allowed');
       }
       // Manual or automatic approval of new registrations: Admins may read it, only the owner changes it.
+      // Piutang toko: Admin reads and records payments; only the owner sets a store's period.
+      if (path.startsWith('/api/admin/receivables')) {
+        const user = currentUser(req);
+        if (!user) return sendError(res, 401, 'unauthorized');
+        if (user.role !== 'admin') return sendError(res, 403, 'forbidden');
+        const owner = isStoreOwner(db, user);
+        if (req.method === 'GET' && path === '/api/admin/receivables')
+          return json(res, 200, receivables.list({ canEditTerms: owner }));
+        // The COD "barang sampai" dialog shows the due date this store will get.
+        if (req.method === 'GET' && path === '/api/admin/receivables/terms') {
+          const storeId = new URL(req.url, 'http://bam.local').searchParams.get('storeId') || '';
+          return json(res, 200, { days: receivables.creditDays({ b2b: { storeId } }) });
+        }
+        if (req.method === 'POST' && path === '/api/admin/receivables/payments') {
+          const result = receivables.pay(user, await readBody(req, 2000));
+          return json(res, 200, { ...result, ...receivables.list({ canEditTerms: owner }) });
+        }
+        if (req.method === 'PUT' && path === '/api/admin/receivables/terms') {
+          if (!owner)
+            return sendError(res, 403, 'forbidden', {
+              form: 'Hanya Pemilik yang dapat mengubah jatuh tempo toko.',
+            });
+          receivables.saveTerms(user, await readBody(req, 2000));
+          return json(res, 200, receivables.list({ canEditTerms: true }));
+        }
+        return sendError(res, 405, 'method_not_allowed');
+      }
       if (path === '/api/admin/registration-settings') {
         const user = currentUser(req);
         if (!user) return sendError(res, 401, 'unauthorized');

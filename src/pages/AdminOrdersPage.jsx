@@ -22,7 +22,8 @@ import OrderFree from '../components/shop/OrderFree';
 import { orderUnits } from '../data/orderFree';
 import { displaySize } from '../data/sizeDisplay.js';
 import CodSettlementFields from '../components/admin/CodSettlementFields';
-import { orderCredit, receivedFromForm } from '../data/codSettlement';
+import { DEFAULT_CREDIT_DAYS, orderCredit, receivedFromForm } from '../data/codSettlement';
+import { accountApi } from '../components/account/accountApi';
 
 // Store delivery dates are plain YYYY-MM-DD days; show them like other dates ("2 Nov 2026").
 const deliveryDay = (value) => {
@@ -92,6 +93,7 @@ export default function AdminOrdersPage({ initialFilter = 'all', statusCounts = 
   const [target, setTarget] = useState(null);
   // "Barang sampai" for COD: lunas, bayar sebagian or ngutang. Nothing is assumed paid.
   const [settle, setSettle] = useState({ mode: 'paid', amount: '', note: '' });
+  const [creditDays, setCreditDays] = useState(DEFAULT_CREDIT_DAYS);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [courier, setCourier] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -157,6 +159,12 @@ export default function AdminOrdersPage({ initialFilter = 'all', statusCounts = 
     setError('');
     setDriverName('');
     setSettle({ mode: 'paid', amount: '', note: '' });
+    setCreditDays(DEFAULT_CREDIT_DAYS);
+    // A store may have its own payment period, set by the owner on the Piutang page.
+    if (server && action === 'complete' && isCOD(order) && order.b2b?.storeId)
+      accountApi('/api/admin/receivables/terms?storeId=' + encodeURIComponent(order.b2b.storeId))
+        .then((terms) => setCreditDays(terms.days))
+        .catch(() => {});
   };
   const codComplete = server && target?.action === 'complete' && isCOD(target.order);
   const settlement = codComplete ? receivedFromForm(target.order.total, settle) : null;
@@ -685,6 +693,7 @@ export default function AdminOrdersPage({ initialFilter = 'all', statusCounts = 
           {codComplete && (
             <CodSettlementFields
               total={target.order.total}
+              creditDays={creditDays}
               value={settle}
               disabled={busy}
               onChange={(next) => {

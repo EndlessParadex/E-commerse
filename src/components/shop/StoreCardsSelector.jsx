@@ -55,6 +55,7 @@ export default function StoreCardsSelector({
   activeId = shared.selection?.storeId,
   disabled = false,
   visitDays = false,
+  readOnly = false,
 }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -314,8 +315,11 @@ export default function StoreCardsSelector({
               <button
                 type="button"
                 className="bam-store-card-main"
-                aria-label={'Isi keranjang ' + store.storeName + ', ' + store.storeCode}
-                disabled={busy}
+                aria-label={
+                  (readOnly ? '' : 'Isi keranjang ') + store.storeName + ', ' + store.storeCode
+                }
+                // Owner/Admin preview: the same card, but carts are filled by the Sales only.
+                disabled={busy || readOnly}
                 onClick={() => void onChoose(store, visitDate || undefined)}
               >
                 <span className="bam-store-card-icon" aria-hidden="true">
@@ -336,16 +340,18 @@ export default function StoreCardsSelector({
                     WhatsApp
                   </a>
                 )}
-                <button
-                  type="button"
-                  className="bam-store-card-open"
-                  disabled={busy}
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onClick={() => void onChoose(store, visitDate || undefined)}
-                >
-                  Isi keranjang →
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="bam-store-card-open"
+                    disabled={busy}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={() => void onChoose(store, visitDate || undefined)}
+                  >
+                    Isi keranjang →
+                  </button>
+                )}
               </div>
             </article>
           );

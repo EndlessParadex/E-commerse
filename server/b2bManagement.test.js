@@ -565,3 +565,52 @@ test('Sales visit list: stores due on a date, biweekly only on their week, other
     app.db.close();
   }
 });
+
+test('Sales preview: Owner/Admin read one Sales visit list; Sales and buyers cannot', async () => {
+  const app = createApp({ dbPath: ':memory:', logger: () => {} });
+  seed(app);
+  try {
+    const owner = { id: 'owner', role: 'admin' };
+    app.b2bStores.appointSales(owner, 'sales');
+    app.b2bStores.appointSales(owner, 'other');
+    const make = (name, salesId) => {
+      let store = app.b2bStores.create(owner, newStore(name));
+      store = app.b2bStores.setSchedule(owner, store.id, {
+        weekday: 1,
+        intervalWeeks: 1,
+        anchorDate: '2026-10-26',
+        revision: store.revision,
+      });
+      app.b2bStores.assignSales(owner, store.id, salesId);
+      return store.id;
+    };
+    const mine = make('Toko Sales Satu', 'sales');
+    make('Toko Sales Dua', 'other');
+    for (const actor of ['owner', 'operator']) {
+      const day = (
+        await request(app, 'GET', '/api/b2b/stores?page=1&sales=sales&date=2026-11-02', actor)
+      ).body;
+      assert.deepEqual(
+        day.stores.map((store) => store.id),
+        [mine],
+        actor + ' sees only the chosen Sales stores',
+      );
+      assert.ok(day.stores[0].visit, 'with cart state, as the Sales sees it');
+      const all = (await request(app, 'GET', '/api/b2b/stores?page=1&sales=sales', actor)).body;
+      assert.equal(all.total, 1);
+    }
+    for (const actor of ['sales', 'buyer'])
+      assert.equal(
+        (await request(app, 'GET', '/api/b2b/stores?page=1&sales=other', actor)).status,
+        403,
+        actor + ' cannot read another Sales list',
+      );
+    assert.equal(
+      (await request(app, 'GET', '/api/b2b/stores?page=1&sales=buyer', 'owner')).status,
+      404,
+      'only appointed Sales can be previewed',
+    );
+  } finally {
+    app.db.close();
+  }
+});

@@ -190,3 +190,156 @@
     display: none;
   }
 }
+
+/* Sidebar scrolls with the wheel or a finger, without a visible scrollbar. */
+.admin-shell .admin-sidebar {
+  scrollbar-width: none;
+  scrollbar-gutter: auto;
+}
+.admin-shell .admin-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Every admin page in the same glass: top-level panels and cards blur what is behind them. */
+.admin-shell
+  .admin-content
+  :is(
+    .admin-panel,
+    .admin-metric,
+    .admin-work-card,
+    .approval-summary-card,
+    .shared-admin-navigation,
+    .shared-admin-steps,
+    .shared-admin-work-card,
+    .shared-admin-active-store,
+    .shared-admin-empty-state,
+    .shared-admin-help
+  ) {
+  border-color: var(--future-glass-border);
+  border-radius: var(--future-radius);
+  background: var(--future-glass);
+  box-shadow: var(--future-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+/* Cards inside a panel: lighter glass without a second blur (cheaper, and still readable). */
+.admin-shell
+  .admin-content
+  :is(
+    .workflow-order-card,
+    .workflow-stock-card,
+    .workflow-stock-toolbar,
+    .admin-product-tile,
+    .admin-master-tile,
+    .admin-form-section,
+    .admin-form-preview,
+    .approval-detail,
+    .approval-help,
+    .shared-cart-selection,
+    .shared-history,
+    .shared-cart-summary,
+    .shared-item
+  ) {
+  border-color: var(--future-glass-border);
+  border-radius: 18px;
+  background: var(--future-glass-strong);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .admin-shell .admin-content :is(.admin-panel, .admin-metric, .admin-work-card) {
+    background: var(--future-glass-strong);
+  }
+}
+/* Top bar: search and profile as glass pills; the page icon as a gradient tile. */
+.admin-shell :is(.admin-topbar-search, a.admin-topbar-profile) {
+  border-color: var(--future-glass-border);
+  background: var(--future-glass);
+  box-shadow: var(--future-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.admin-shell :is(.admin-page-title-icon, .admin-unified-section-icon, .b2b-section-icon) {
+  border-radius: 12px;
+  background: var(--future-button);
+  color: #ffffff;
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--color-action) 30%, transparent);
+}
+.admin-shell
+  :is(.admin-page-title-icon, .admin-unified-section-icon, .b2b-section-icon)
+  .admin-icon {
+  color: #ffffff;
+}
+.admin-shell .admin-header > .admin-page-guide > summary {
+  border-color: var(--future-glass-border);
+  background: var(--future-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+/* Big blocks that sit straight on the page read as panels; boxes inside a panel get a lighter
+   wash; full-width strips inside a panel (filters, tabs, action bars) go see-through. Tinted
+   notes (info, supplier colours) keep their own colour because the colour carries meaning. */
+.admin-shell {
+  --admin-glass-soft: rgba(255, 255, 255, 0.5);
+}
+:root[data-theme='dark'] .admin-shell {
+  --admin-glass-soft: rgba(30, 41, 59, 0.45);
+}
+.admin-shell .admin-content :is(.commerce-readiness, .admin-cart-queue, .sales-board) {
+  border-color: var(--future-glass-border);
+  border-radius: var(--future-radius);
+  background: var(--future-glass);
+  box-shadow: var(--future-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.admin-shell
+  .admin-content
+  :is(
+    .company-settings-section,
+    .company-mode-note,
+    .company-toggle,
+    .email-settings-state,
+    .email-setup-recipient,
+    .accounts-explanation,
+    .registration-mode,
+    .admin-order-help,
+    .b2b-owner-section,
+    .b2b-schedule-section,
+    .b2b-sales-rows > li.b2b-sales-column-head
+  ) {
+  border-color: var(--future-glass-border);
+  background: var(--admin-glass-soft);
+}
+.admin-shell
+  .admin-content
+  :is(
+    .registration-mode-option,
+    .b2b-calendar-panel,
+    .b2b-detail-top,
+    .b2b-sales-rows > li:not(.b2b-sales-column-head),
+    .sales-card
+  ) {
+  border-color: var(--future-glass-border);
+  background: var(--future-glass-strong);
+}
+.admin-shell
+  .admin-content
+  :is(.admin-filters, .shared-admin-tabs, .company-settings-actions, .accounts-filter-search) {
+  background: transparent;
+}
+/* The shared-cart page brings its shop padding; inside Admin it lines up with the header. */
+.admin-shell .admin-content > .shared-cart-page {
+  padding: 0;
+}
+.admin-shell .admin-content > .shared-cart-page > .shared-admin-navigation:first-child {
+  margin-top: 0;
+}
+/* Phones: keep scrolling smooth by dropping the blur and using the solid glass colour. */
+@media (max-width: 650px) {
+  .admin-shell
+    .admin-content
+    :is(.admin-panel, .admin-metric, .admin-work-card, .admin-topbar-search) {
+    background: var(--future-glass-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

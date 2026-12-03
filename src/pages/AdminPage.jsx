@@ -57,7 +57,7 @@ import { approveNextRoute } from '../state/routeGuards';
 import './AdminPage.css';
 import './AdminDesign2.css';
 import './AdminUnifiedUI.css';
-import './AdminGlassSidebar.css';
+import './AdminGlass.css';
 import { displaySize } from '../data/sizeDisplay.js';
 
 const getMetrics = () => [

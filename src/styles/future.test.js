@@ -31,13 +31,18 @@ test('gaya futuristik: font sendiri, warna ikut aksen, gerak bisa dimatikan', as
 
 test('sidebar Admin kaca: dimuat terakhir, gerak bisa dimatikan, cetak tetap polos', async () => {
   const [css, page] = await Promise.all([
-    read('../pages/AdminGlassSidebar.css'),
+    read('../pages/AdminGlass.css'),
     read('../pages/AdminPage.jsx'),
   ]);
   // After the older admin layers, so its rules win without !important.
-  assert.match(page, /import '\.\/AdminUnifiedUI\.css';\nimport '\.\/AdminGlassSidebar\.css';/);
+  assert.match(page, /import '\.\/AdminUnifiedUI\.css';\nimport '\.\/AdminGlass\.css';/);
   assert.match(css, /\.admin-shell \.admin-sidebar \{[\s\S]*backdrop-filter: blur/);
   assert.match(css, /data-appearance-bg-motion='off'\] \.admin-shell::before/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /@media print \{[\s\S]*\.admin-shell::before/);
+  // The sidebar still scrolls, but its scrollbar stays hidden.
+  assert.match(css, /\.admin-sidebar \{\s*scrollbar-width: none;/);
+  assert.match(css, /\.admin-sidebar::-webkit-scrollbar \{\s*display: none;/);
+  // Panels inside the content use the same glass as the sidebar.
+  assert.match(css, /\.admin-content[\s\S]*\.admin-panel[\s\S]*background: var\(--future-glass\)/);
 });

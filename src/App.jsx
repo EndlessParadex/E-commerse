@@ -93,6 +93,7 @@ function App() {
     '/admin/persetujuan': 'approvals',
     '/admin/toko-sales': 'b2bStores',
     '/admin/keranjang': 'sharedCarts',
+    '/admin/pratinjau-sales': 'salesPreview',
     // A typed "#/admin/" (trailing slash) is the same page, not a 404.
   }[route.length > 1 ? route.replace(/\/+$/, '') : route];
   const isAdmin = Boolean(adminView);
@@ -140,6 +141,7 @@ function App() {
         approvals: 'Admin · Persetujuan Akun',
         b2bStores: 'Admin · Toko & Sales',
         sharedCarts: 'Admin · Keranjang Bersama',
+        salesPreview: 'Admin · Pratinjau Sales',
       }[adminView]
     : recoveryMatch
       ? 'Pemulihan dan verifikasi akun'

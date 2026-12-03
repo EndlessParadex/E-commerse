@@ -367,6 +367,17 @@ export class B2BStoreRepository {
       where.push("instr(lower(s.store_name||' '||s.store_code||' '||s.phone),?)>0");
       args.push(query);
     }
+    // Owner/Admin preview of one Sales: the same stores and visit days that Sales sees.
+    const salesId = params.get('sales') || '';
+    if (salesId) {
+      this.requireStaff(actor);
+      if (salesId.length > 200 || !this.isSales(salesId))
+        fail('Sales tidak ditemukan.', 404, 'sales_not_found');
+      where.push(
+        'EXISTS(SELECT 1 FROM b2b_sales_assignments a WHERE a.store_id=s.id AND a.sales_user_id=?)',
+      );
+      args.push(salesId);
+    }
     if (date) {
       // The anchor is always on the schedule's weekday, so a date is due when it is on or
       // after the anchor and a whole number of cycles (7 or 14 days) away from it.

@@ -380,3 +380,9 @@
     display: none;
   }
 }
+
+/* Owner/Admin preview: cards are read only but must look exactly as the Sales sees them. */
+.bam-store-selector.is-preview .bam-store-card-main:disabled {
+  opacity: 1;
+  cursor: default;
+}

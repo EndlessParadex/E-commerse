@@ -6,6 +6,7 @@ import AdminEmailPage from './AdminEmailPage';
 import AdminAccountsPage from './AdminAccountsPage';
 import AdminApprovalsPage from './AdminApprovalsPage';
 import AdminB2BStoresPage from './AdminB2BStoresPage';
+import AdminSalesPreviewPage from './AdminSalesPreviewPage';
 import AdminReviewsPage from './AdminReviewsPage';
 import AdminBannersPage from './AdminBannersPage';
 import AdminPromotionsPage from './AdminPromotionsPage';
@@ -114,6 +115,7 @@ const navigationGroups = [
     items: [
       { view: 'b2bStores', label: 'Toko & Sales', href: '#/admin/toko-sales' },
       { view: 'sharedCarts', label: 'Keranjang bersama', href: '#/admin/keranjang' },
+      { view: 'salesPreview', label: 'Pratinjau Sales', href: '#/admin/pratinjau-sales' },
     ],
   },
   {
@@ -374,7 +376,7 @@ export default function AdminPage({ view = 'overview' }) {
   const isProducts = view === 'products';
   const masterType = { suppliers: 'suppliers', brands: 'brands', categories: 'categories' }[view];
   const workflowView = view === 'orders' || view === 'stock' || view === 'deliveries';
-  const b2bView = view === 'b2bStores' || view === 'sharedCarts';
+  const b2bView = ['b2bStores', 'sharedCarts', 'salesPreview'].includes(view);
   const ownerSettingsView = ['company', 'email', 'accounts', 'approvals'].includes(view);
   // Storage notes matter only while data can be lost; database-backed pages go straight to the work.
   const previewStorage = workflowView
@@ -420,6 +422,7 @@ export default function AdminPage({ view = 'overview' }) {
     approvals: 'Persetujuan akun',
     b2bStores: 'Toko & Sales',
     sharedCarts: 'Keranjang bersama toko',
+    salesPreview: 'Pratinjau Sales',
   }[view];
   // The form's capture listener confirms unsaved changes before this handler runs.
   // Close explicitly even when the selected link points to the current hash.
@@ -697,7 +700,9 @@ export default function AdminPage({ view = 'overview' }) {
               {b2bView
                 ? view === 'sharedCarts'
                   ? 'Kelola keranjang per toko dan periode, edit barang yang masih terbuka, lalu periksa riwayat perubahan.'
-                  : 'Kelola toko pelanggan, akun pembeli, dan penugasan Sales.'
+                  : view === 'salesPreview'
+                    ? 'Lihat beranda Sales persis seperti yang mereka lihat, tanpa masuk ke akun Sales.'
+                    : 'Kelola toko pelanggan, akun pembeli, dan penugasan Sales.'
                 : areaDescription[view] ||
                   (isProducts
                     ? 'Telusuri produk berdasarkan pemasok, merek, dan ukuran.'
@@ -771,6 +776,8 @@ export default function AdminPage({ view = 'overview' }) {
           <SharedCartPage key={delivery?.user?.id} adminView />
         ) : view === 'b2bStores' ? (
           <AdminB2BStoresPage key={delivery?.user?.id} />
+        ) : view === 'salesPreview' ? (
+          <AdminSalesPreviewPage key={delivery?.user?.id} />
         ) : view === 'approvals' ? (
           <AdminApprovalsPage />
         ) : view === 'accounts' ? (

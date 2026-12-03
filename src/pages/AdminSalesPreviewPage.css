@@ -34,11 +34,9 @@
   color: var(--color-warning-text);
   font-size: 0.85rem;
 }
+/* No frame of its own: the board is already a card, a second border doubled it. */
 .sales-preview-frame {
-  padding: clamp(14px, 2.5vw, 28px);
-  border: 1px dashed var(--color-border-info-strong);
-  border-radius: 18px;
-  background: var(--color-surface);
+  min-width: 0;
 }
 .sales-preview-empty {
   display: grid;

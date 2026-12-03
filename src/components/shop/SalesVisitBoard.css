@@ -1,60 +1,58 @@
-/* Sales visit board. The navy header is the BAM brand colour (the site theme-color). */
+/* Sales visit board. Every colour is a theme token, so the board follows the chosen
+   accent (blue, green, purple, orange) and dark mode like the rest of the site. */
 .sales-board {
-  --sales-board-navy: #0b2b51;
-  --sales-board-navy-soft: #16406f;
-  --sales-board-on-navy: #ffffff;
-  --sales-board-on-navy-muted: #c7d6ea;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 20px;
   background: var(--color-surface);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-card);
 }
 
-/* Header: title, today's progress, and the day tabs. */
+/* Header: title, today's progress, and the day tabs on a light accent tint. */
 .sales-board-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px 24px;
   padding: clamp(18px, 3vw, 28px) clamp(16px, 3vw, 28px) 0;
-  background: var(--sales-board-navy);
-  color: var(--sales-board-on-navy);
+  border-bottom: 1px solid var(--color-border-info);
+  background: linear-gradient(180deg, var(--color-surface-tint), var(--color-info-soft));
+  color: var(--color-text);
 }
 .sales-board-kicker {
   margin: 0;
-  color: #7dd3fc;
+  color: var(--color-link);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
 .sales-board-intro :is(h1, h2) {
   margin: 4px 0 6px;
-  color: var(--sales-board-on-navy);
+  color: var(--color-text-strong);
   font-size: clamp(1.4rem, 3vw, 2rem);
   line-height: 1.15;
 }
 .sales-board-intro p:last-child {
   margin: 0;
-  color: var(--sales-board-on-navy-muted);
+  color: var(--color-text-secondary);
   font-size: 0.875rem;
 }
 .sales-board-progress {
   align-self: start;
   min-width: 200px;
   padding: 12px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--color-border-info);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-surface);
 }
 .sales-board-progress p {
   margin: 0 0 8px;
-  color: var(--sales-board-on-navy-muted);
+  color: var(--color-text-secondary);
   font-size: 0.8rem;
 }
 .sales-board-progress strong {
-  color: var(--sales-board-on-navy);
+  color: var(--color-link);
   font-size: 1.6rem;
   line-height: 1;
 }
@@ -62,13 +60,13 @@
   height: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--color-surface-muted);
 }
 .sales-board-progress-bar span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #7dd3fc;
+  background: var(--color-link);
 }
 
 .sales-board-days {
@@ -87,30 +85,37 @@
   min-width: 104px;
   min-height: 64px;
   padding: 10px 14px;
-  border: 0;
+  border: 1px solid var(--color-border-info);
+  border-bottom: 0;
   border-radius: 12px 12px 0 0;
-  background: var(--sales-board-navy-soft);
-  color: var(--sales-board-on-navy-muted);
+  background: transparent;
+  color: var(--color-text-secondary);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+.sales-board-days [role='tab']:hover {
+  background: var(--color-surface-hover);
+}
 .sales-board-days [role='tab'] strong {
-  color: var(--sales-board-on-navy);
+  color: var(--color-text-strong);
   font-size: 0.875rem;
 }
 .sales-board-days [role='tab'] small {
   font-size: 0.72rem;
 }
+/* The open day joins the white body below, with the accent on its top edge. */
 .sales-board-days [role='tab'][aria-selected='true'] {
+  margin-bottom: -1px;
+  border-color: var(--color-border-info);
+  box-shadow: inset 0 3px 0 var(--color-link);
   background: var(--color-surface);
-  color: var(--color-text-secondary);
 }
 .sales-board-days [role='tab'][aria-selected='true'] strong {
   color: var(--color-link);
 }
 .sales-board-days [role='tab']:focus-visible {
-  outline: 3px solid #7dd3fc;
+  outline: 3px solid var(--color-focus);
   outline-offset: -3px;
 }
 .sales-board-dots {
@@ -122,12 +127,10 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: currentColor;
-  opacity: 0.35;
+  background: var(--color-border-info-strong);
 }
 .sales-board-dots i.is-filled {
-  background: #38bdf8;
-  opacity: 1;
+  background: var(--color-link);
 }
 
 /* Body: search, status filters, date line, cards. */
@@ -190,12 +193,13 @@
   text-align: center;
 }
 .sales-board-filters button[aria-pressed='true'] {
-  border-color: var(--sales-board-navy);
-  background: var(--sales-board-navy);
-  color: var(--sales-board-on-navy);
+  /* Same selected look as the order filters on Pesanan saya. */
+  border-color: var(--color-border-info-strong);
+  background: var(--color-info-soft);
+  color: var(--color-link);
 }
 .sales-board-filters button[aria-pressed='true'] span {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--color-surface);
 }
 .sales-board-filters button:focus-visible {
   outline: 3px solid var(--color-focus);
@@ -223,7 +227,7 @@
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface);
-  box-shadow: 0 3px 12px #0f172a08;
+  box-shadow: var(--shadow-card);
 }
 .sales-card-top {
   display: flex;

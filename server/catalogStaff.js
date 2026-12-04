@@ -1,6 +1,7 @@
 // "Staf katalog": an ordinary buyer account that the store owner lets into Admin. It may add, edit
-// and delete products in Daftar produk; every other Admin page is view-only. The server, not the
-// page, enforces this: see staffActor() and Catalog.save's lockMasters option.
+// and delete products in Daftar produk, and view Stok, Banner and Promo. Pages with customer data
+// are closed to it. The server, not the page, enforces this: see staffActor() and Catalog.save's
+// lockMasters option.
 
 export const catalogStaffSchema = `CREATE TABLE IF NOT EXISTS catalog_staff (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -27,22 +28,24 @@ export function isCatalogStaff(db, user) {
   );
 }
 
-// Reads that an Admin page makes outside /api/admin/. They count as Admin reads only when the
-// page marks them (the x-bam-admin-view header), so the same account's own shop pages keep
-// their buyer view.
-const ADMIN_READ_PATHS = [/^\/api\/b2b\//, /^\/api\/delivery\//, /^\/api\/orders\/[^/]+$/];
+// The Admin reads catalog staff need for Daftar produk, Stok, Banner and Promo. Nothing here
+// carries customer data: orders, accounts, approvals, receivables, stores, carts, deliveries
+// and reviews stay with Admin and the owner (they would otherwise see every buyer's name,
+// phone number and address).
+export const STAFF_READ_PATHS = Object.freeze([
+  '/api/admin/inventory',
+  '/api/admin/banners',
+  '/api/admin/promotions',
+]);
 
 /**
- * The actor a request runs as. Catalog staff read Admin pages as an Admin and save the catalog
- * as an Admin (masters locked); everything else runs as the buyer account it is.
+ * The actor a request runs as. Catalog staff read the catalog pages of Admin as an Admin and
+ * save the catalog as an Admin (masters locked); everything else runs as the buyer account it is.
  */
 export function staffActor(db, user, req, path) {
   if (!isCatalogStaff(db, user)) return user;
   const method = req.method;
-  const marked = req.headers['x-bam-admin-view'] === '1';
-  const read =
-    (method === 'GET' || method === 'HEAD') &&
-    (path.startsWith('/api/admin/') || (marked && ADMIN_READ_PATHS.some((re) => re.test(path))));
+  const read = (method === 'GET' || method === 'HEAD') && STAFF_READ_PATHS.includes(path);
   const catalogWrite = method === 'PUT' && path === '/api/admin/catalog';
   if (!read && !catalogWrite) return user;
   return { ...user, role: 'admin', catalogStaff: true };

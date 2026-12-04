@@ -33,7 +33,7 @@ async function call(app, method, path, actor, body, adminView = false) {
   return result;
 }
 
-test('staf katalog: buka Admin, ubah produk saja, halaman lain hanya dilihat', async () => {
+test('staf katalog: buka Admin, ubah produk saja, tanpa akses data pelanggan', async () => {
   const app = createApp({ dbPath: ':memory:', logger: () => {} });
   try {
     const { actors } = seedSharedCart(app);
@@ -72,17 +72,32 @@ test('staf katalog: buka Admin, ubah produk saja, halaman lain hanya dilihat', a
     assert.equal(me.role, 'user');
     assert.equal(me.adminAccess, 'catalog');
 
-    // Every Admin read works.
-    for (const path of ['/api/admin/orders', '/api/admin/inventory', '/api/admin/receivables'])
+    // Catalog pages of Admin open: stock, banners, promotions.
+    for (const path of ['/api/admin/inventory', '/api/admin/banners', '/api/admin/promotions'])
       assert.equal((await call(app, 'GET', path, 'other')).status, 200, path);
 
-    // Shop reads keep the buyer view unless an Admin page marks them.
+    // Customer data stays closed, also when an Admin page marks the request.
+    for (const path of [
+      '/api/admin/orders',
+      '/api/admin/receivables',
+      '/api/admin/approvals',
+      '/api/admin/readiness',
+      '/api/admin/reviews',
+      '/api/admin/b2b/carts',
+      '/api/admin/delivery/accounts',
+      '/api/admin/registration-settings',
+      '/api/admin/accounts',
+      '/api/admin/users',
+    ])
+      assert.equal((await call(app, 'GET', path, 'other', undefined, true)).status, 403, path);
+    // Shop reads keep the buyer view, marked or not: no other stores, no all-store lists.
     const own = await call(app, 'GET', '/api/b2b/stores', 'other');
-    const admin = await call(app, 'GET', '/api/b2b/stores', 'other', undefined, true);
+    const marked = await call(app, 'GET', '/api/b2b/stores', 'other', undefined, true);
     assert.equal(own.status, 200);
-    assert.equal(admin.status, 200);
-    assert.notDeepEqual(own.body, admin.body);
-    assert.equal((await call(app, 'GET', '/api/b2b/stores', 'operator')).status, 200);
+    assert.deepEqual(marked.body, own.body);
+    const all = await call(app, 'GET', '/api/b2b/stores', 'operator');
+    assert.equal(all.status, 200);
+    assert.notDeepEqual(all.body, own.body);
 
     // Changes outside the catalog are refused, even when marked as Admin.
     const promotions = (await call(app, 'GET', '/api/admin/promotions', 'other')).body;

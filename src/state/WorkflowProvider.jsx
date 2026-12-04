@@ -7,8 +7,8 @@ import { useSyncExternalStore } from 'react';
 export default function WorkflowProvider({ children }) {
   const { user, authLoading } = useDelivery();
   const userId = user?.id;
-  // Catalog staff read Admin orders and stock too (view-only; see catalogStaff.js).
-  const role = canOpenAdmin(user) ? 'admin' : user?.role;
+  // Catalog staff read the Admin stock list, never the Admin order list (see catalogStaff.js).
+  const role = user?.role === 'admin' ? 'admin' : canOpenAdmin(user) ? 'catalog' : user?.role;
   const revision = useSyncExternalStore(subscribeCatalog, catalogRevision, catalogRevision);
   useLayoutEffect(() => {
     if (!workflowUsesServer) return;

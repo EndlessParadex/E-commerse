@@ -141,7 +141,9 @@ export async function refreshServerWorkflow() {
   const role = state.role;
   const fetchInventory = async () => {
     try {
-      const payload = await api(role === 'admin' ? '/api/admin/inventory' : '/api/inventory');
+      const payload = await api(
+        role === 'admin' || role === 'catalog' ? '/api/admin/inventory' : '/api/inventory',
+      );
       if (token !== generation) return;
       publish({
         stock: inventory(payload),

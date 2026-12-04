@@ -9,6 +9,20 @@ export const CATALOG_STAFF_MESSAGE =
 export const canOpenAdmin = (user) => user?.role === 'admin' || user?.adminAccess === 'catalog';
 export const isCatalogStaff = (user) => user?.role !== 'admin' && user?.adminAccess === 'catalog';
 
+/**
+ * Admin pages catalog staff can open. The others hold customer data (orders, accounts,
+ * receivables, stores and carts) and the server refuses them to catalog staff.
+ */
+export const STAFF_VIEWS = Object.freeze([
+  'products',
+  'suppliers',
+  'brands',
+  'categories',
+  'stock',
+  'banners',
+  'promotions',
+]);
+
 /** Whether catalog staff may send this request from an Admin page. */
 export function staffMayRequest(method, path) {
   const verb = String(method || 'GET').toUpperCase();

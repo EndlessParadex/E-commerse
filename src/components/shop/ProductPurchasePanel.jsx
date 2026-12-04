@@ -208,22 +208,14 @@ export default function ProductPurchasePanel({
         {product.oldPrice > product.price && <del>{rupiah(product.oldPrice * quantity)}</del>}
         <strong>{rupiah(product.price * quantity)}</strong>
       </div>
+      {/* One action: add and stay. The cart popup, and the link below, lead to the cart. */}
       <div className="detail-actions">
-        <button
-          type="button"
-          className="detail-add"
-          disabled={!remaining}
-          onClick={() => onAdd(false)}
-        >
-          {added ? '✓ Berhasil ditambahkan' : 'Tambah ke keranjang'}
-        </button>
-        <button
-          type="button"
-          className="detail-buy"
-          disabled={!remaining}
-          onClick={() => onAdd(true)}
-        >
-          {sharedCart?.enabled ? 'Tambah dan buka keranjang' : 'Beli sekarang'}
+        <button type="button" className="detail-buy" disabled={!remaining} onClick={onAdd}>
+          {added
+            ? '✓ Berhasil ditambahkan'
+            : sharedCart?.enabled
+              ? 'Tambah ke keranjang toko'
+              : 'Tambah ke keranjang'}
         </button>
       </div>
       <p
@@ -231,7 +223,12 @@ export default function ProductPurchasePanel({
         role="status"
         aria-live="polite"
       >
-        {error || (added ? 'Produk sudah masuk ke keranjang.' : '')}
+        {error ||
+          (added && (
+            <>
+              Produk sudah masuk ke keranjang. <a href="#/keranjang">Lihat keranjang →</a>
+            </>
+          ))}
       </p>
     </section>
   );

@@ -36,6 +36,7 @@ import { b2bCutoffFromEnv } from './b2bCutoff.js';
 import { B2BFinalizationRepository } from './b2bFinalization.js';
 import { customerAccess } from './customerAccess.js';
 import { staffAccessOf, staffActor } from './catalogStaff.js';
+import { recommendations } from './recommendations.js';
 import { PhoneVerificationRepository } from './phoneVerification.js';
 import { PhoneLoginDirectory } from './phoneLoginDirectory.js';
 import { normalizeWhatsApp } from '../src/state/whatsappModel.js';
@@ -1175,6 +1176,14 @@ export function createApp({
             order: workflow.update(user, decodeURIComponent(orderMatch[1]), await readBody(req)),
           });
         return sendError(res, 404, 'not_found');
+      }
+      // Product suggestions from this account's own (and its stores') orders.
+      if (req.method === 'GET' && path === '/api/recommendations') {
+        const user = currentUser(req);
+        if (!user) return sendError(res, 401, 'unauthorized');
+        return json(res, 200, recommendations({ db, workflow, catalog, company }, user), {
+          'cache-control': 'private, no-store',
+        });
       }
       if (req.method === 'GET' && path === '/api/company')
         return json(res, 200, company.snapshot());

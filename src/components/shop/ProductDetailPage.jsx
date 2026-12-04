@@ -15,6 +15,8 @@ import { announceCartAdd } from '../../state/cartFeedback';
 import ProductPurchasePanel from './ProductPurchasePanel';
 import ProductInformation from './ProductInformation';
 import ProductReviews from './ProductReviews';
+import RecommendedProducts from './RecommendedProducts';
+import { similarProducts } from '../../data/recommendations';
 import StarRating from './StarRating';
 import { rupiah } from './shopPresentation';
 import { purchaseStockLabel, soldStockLabel } from '../../data/productStockPresentation';
@@ -118,7 +120,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
     window.clearTimeout(feedbackTimer.current);
   };
 
-  const addToCart = (goToCart = false) => {
+  const addToCart = () => {
     if (remaining < 1) return;
     if (quantity > remaining) {
       setAddError('Stok atau isi keranjang berubah. Kurangi jumlah sebelum menambahkan barang.');
@@ -137,11 +139,8 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
       setAddError('');
       setAdded(true);
       window.clearTimeout(feedbackTimer.current);
-      feedbackTimer.current = window.setTimeout(() => setAdded(false), 1800);
-      if (goToCart) {
-        window.location.assign('#/keranjang');
-        return;
-      }
+      // Long enough to reach the "Lihat keranjang" link under the button.
+      feedbackTimer.current = window.setTimeout(() => setAdded(false), 4000);
       const photo = productGallery(product)[0];
       announceCartAdd({
         product: { ...product, image: photo?.src, imageAlt: photo?.alt },
@@ -347,6 +346,24 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
           />
         </aside>
       </div>
+      <RecommendedProducts
+        id="similar-products-title"
+        title="Barang serupa"
+        caption={'Pilihan lain dari ' + (subcategory?.name || product.category) + '.'}
+        items={similarProducts(product, products, {
+          isAvailable: (item) => {
+            const state = stockFor(item);
+            return (
+              !state.failed &&
+              (state.inStock ?? state.available >= packagingValues(item).unitsPerPackage)
+            );
+          },
+        })}
+        link={{
+          href: categoryHref(product.categoryId, product.subcategoryId),
+          label: 'Lihat semua',
+        }}
+      />
       <div className="detail-mobile-purchase" aria-label="Pembelian cepat">
         <div>
           <span>{purchasePackagingLabel(product, quantity)}</span>
@@ -358,7 +375,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
           type="button"
           className={'detail-mobile-buy' + (added ? ' is-added' : '')}
           disabled={!remaining}
-          onClick={() => addToCart(false)}
+          onClick={addToCart}
         >
           {added
             ? 'Masuk keranjang ✓'

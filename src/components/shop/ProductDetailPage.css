@@ -1158,3 +1158,28 @@
     bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* "Barang serupa" under the product: the home page's product row, on this page. */
+.product-detail-page .store-recommended {
+  margin-top: 32px;
+}
+.product-detail-page .store-recommended .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.product-detail-page .store-recommended h2 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1.25rem;
+}
+.product-detail-page .store-featured-caption {
+  margin: 5px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+.product-detail-page .store-recommended .product-grid {
+  gap: 17px;
+}

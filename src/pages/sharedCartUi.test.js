@@ -214,8 +214,8 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
       'buyer',
     );
     await navigate('/produk/snack-pedas-23g');
-    await wait(() => container.querySelector('.detail-add:not(:disabled)'));
-    await click(container.querySelector('.detail-add'));
+    await wait(() => container.querySelector('.detail-buy:not(:disabled)'));
+    await click(container.querySelector('.detail-buy'));
     await wait(() => container.textContent.includes('Berhasil ditambahkan'));
     await navigate('/keranjang');
     await wait(() => container.querySelector('.shared-item'));

@@ -18,7 +18,7 @@ test('staf katalog: siapa boleh membuka Admin', () => {
 });
 
 test('staf katalog: hanya membaca, kecuali menyimpan katalog', () => {
-  assert.equal(staffMayRequest('GET', '/api/admin/orders'), true);
+  assert.equal(staffMayRequest('GET', '/api/admin/orders'), true); // the server refuses it
   assert.equal(staffMayRequest('put', '/api/admin/catalog'), true);
   assert.equal(staffMayRequest('POST', '/api/auth/logout'), true);
   assert.equal(staffMayRequest('PUT', '/api/admin/inventory'), false);

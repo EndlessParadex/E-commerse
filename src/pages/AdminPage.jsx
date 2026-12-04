@@ -53,7 +53,7 @@ import AdminStockPage from './AdminStockPage';
 import AdminOpsOverview from './AdminOpsOverview';
 import useAdminWorkCounts, { useStockCounts } from './useAdminWorkCounts';
 import { approveNextRoute } from '../state/routeGuards';
-import { isCatalogStaff } from '../state/catalogStaff';
+import { isCatalogStaff, STAFF_VIEWS } from '../state/catalogStaff';
 // Load the final shared layer after every admin view's styles.
 import './AdminPage.css';
 import './AdminDesign2.css';
@@ -222,6 +222,10 @@ function ProductIdentity({ product }) {
 export default function AdminPage({ view = 'overview' }) {
   const delivery = useContext(DeliveryContext);
   const staffMode = isCatalogStaff(delivery?.user);
+  // Pages with customer data are not shown to catalog staff (the server refuses them too).
+  const staffClosed = staffMode && !STAFF_VIEWS.includes(view);
+  const visibleItem = (item) =>
+    (!item.ownerOnly || delivery?.user?.isOwner) && (!staffMode || STAFF_VIEWS.includes(item.view));
   const roleLabel = delivery?.user?.isOwner
     ? 'Pemilik BAM'
     : staffMode
@@ -610,19 +614,19 @@ export default function AdminPage({ view = 'overview' }) {
           className={'admin-navigation' + (menuOpen ? ' is-open' : '')}
           aria-label="Navigasi admin"
         >
-          {navigationGroups.map((group) => (
-            <div
-              className="admin-nav-group"
-              role="group"
-              aria-labelledby={'admin-group-' + group.id}
-              key={group.id}
-            >
-              <p className="admin-nav-heading" id={'admin-group-' + group.id}>
-                {group.label}
-              </p>
-              {group.items
-                .filter((item) => !item.ownerOnly || delivery?.user?.isOwner)
-                .map((item) => (
+          {navigationGroups
+            .filter((group) => group.items.some(visibleItem))
+            .map((group) => (
+              <div
+                className="admin-nav-group"
+                role="group"
+                aria-labelledby={'admin-group-' + group.id}
+                key={group.id}
+              >
+                <p className="admin-nav-heading" id={'admin-group-' + group.id}>
+                  {group.label}
+                </p>
+                {group.items.filter(visibleItem).map((item) => (
                   <a
                     key={item.view}
                     href={item.href}
@@ -641,8 +645,8 @@ export default function AdminPage({ view = 'overview' }) {
                     )}
                   </a>
                 ))}
-            </div>
-          ))}
+              </div>
+            ))}
           <a className="admin-store-link" href="#/" onClick={leaveEditor}>
             <AdminIcon name="store" />
             Lihat toko
@@ -754,7 +758,7 @@ export default function AdminPage({ view = 'overview' }) {
             </button>
           </section>
         )}
-        {staffMode && (
+        {staffMode && !staffClosed && (
           <p className="admin-staff-notice" role="note">
             <AdminIcon name={view === 'products' ? 'products' : 'overview'} />
             {view === 'products'
@@ -782,7 +786,18 @@ export default function AdminPage({ view = 'overview' }) {
             ✓ {notice}
           </p>
         )}
-        {view === 'receivables' ? (
+        {staffClosed ? (
+          <section className="admin-next admin-staff-closed">
+            <h2>Halaman ini khusus Admin</h2>
+            <p>
+              Akun staf katalog hanya bisa membuka halaman katalog, stok, banner, dan promo. Data
+              pesanan, pelanggan, toko, dan piutang hanya untuk Admin.
+            </p>
+            <a className="admin-primary" href="#/admin/produk">
+              Buka Daftar produk
+            </a>
+          </section>
+        ) : view === 'receivables' ? (
           <AdminReceivablesPage key={delivery?.user?.id} />
         ) : view === 'deliveries' ? (
           <AdminDeliveriesPage />

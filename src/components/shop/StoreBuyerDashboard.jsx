@@ -2,6 +2,10 @@ import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import { products } from '../../data/products';
 import { cartCounts } from '../../data/cartValidation';
 import { storeBuyerSelections } from '../../data/storeBuyerSelections';
+import { homePromotions } from '../../data/homePromotions';
+import useRecommendations from '../../state/useRecommendations';
+import { useContext } from 'react';
+import { DeliveryContext } from '../../state/useDelivery';
 import { productGallery } from '../../data/productGallery';
 import { rupiah } from './shopPresentation';
 import ProductImage from './ProductImage';
@@ -164,7 +168,23 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
     ? `Setiap ${weekdays[schedule.weekday] || 'hari terjadwal'} · ${schedule.intervalWeeks === 2 ? 'dua mingguan' : 'mingguan'}`
     : 'Jadwal ditentukan Admin';
   const status = cartStatus(cart);
-  const { promos, recommendations } = storeBuyerSelections(products);
+  const { promos, recommendations: catalogPicks } = storeBuyerSelections(products);
+  // From this store's (and this account's) orders; the catalog selection until it loads.
+  const picks = useRecommendations(useContext(DeliveryContext)?.user?.id, 6);
+  const promoGroups = new Set(promos.map(({ product }) => product.groupId || product.id));
+  const entryOf = new Map(
+    homePromotions(products, products.length).items.map((entry) => [
+      entry.product.groupId || entry.product.id,
+      entry,
+    ]),
+  );
+  const asEntries = (list) =>
+    list
+      .map((product) => entryOf.get(product.groupId || product.id) || { product })
+      .filter(({ product }) => !promoGroups.has(product.groupId || product.id));
+  const buyAgain = picks ? asEntries(picks.buyAgain) : [];
+  const personalPicks = picks?.forYou.length ? asEntries(picks.forYou) : [];
+  const recommendations = personalPicks.length ? personalPicks : catalogPicks;
   const bannerProducts = (promos.length ? promos : recommendations).slice(0, 3);
   const canOpenStoreCart = Boolean(store || count > 0);
   const setStoreMode = () => onCartMode?.('store');
@@ -334,12 +354,33 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
           </section>
         )}
 
+        {buyAgain.length > 0 && (
+          <section className="bam-buyer-recommendations" aria-labelledby="bam-buyer-again-title">
+            <header className="bam-buyer-section-heading">
+              <h2 id="bam-buyer-again-title">Beli lagi</h2>
+              <a href="#/pesanan">
+                Pesanan toko <StoreIcon name="arrow" size={16} />
+              </a>
+            </header>
+            <p className="bam-buyer-section-note">Barang yang paling sering dipesan toko kamu.</p>
+            <div className="bam-buyer-product-grid">
+              {buyAgain.map((entry) => (
+                <StoreProductCard key={entry.product.groupId || entry.product.id} entry={entry} />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section
           className="bam-buyer-recommendations"
           aria-labelledby="bam-buyer-recommendations-title"
         >
           <header className="bam-buyer-section-heading">
-            <h2 id="bam-buyer-recommendations-title">Rekomendasi untuk toko kamu</h2>
+            <h2 id="bam-buyer-recommendations-title">
+              {picks?.basis === 'history'
+                ? 'Mungkin cocok untuk toko kamu'
+                : 'Rekomendasi untuk toko kamu'}
+            </h2>
             <a href="#/cari?q=">
               Lihat semua <StoreIcon name="arrow" size={16} />
             </a>

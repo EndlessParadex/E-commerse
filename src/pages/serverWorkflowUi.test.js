@@ -236,7 +236,9 @@ test('frontend server: impor stok, checkout yang responsnya terputus, pembatalan
     assert.equal(container.querySelector('.detail-stock-remaining').textContent, '11 pack');
     assert.equal(container.querySelector('.detail-sold-count'), null);
     await click(container.querySelector('.detail-buy'));
-    assert.equal(dom.location.hash, '#/keranjang');
+    assert.equal(container.querySelectorAll('.detail-actions button').length, 1);
+    assert.match(container.querySelector('.detail-feedback').textContent, /Lihat keranjang/);
+    await navigate('/keranjang');
     await navigate('/checkout');
     assert.equal(container.querySelector('#checkout-whatsapp'), null);
     assert.equal(container.querySelector('[aria-labelledby="whatsapp-title"]'), null);

@@ -88,6 +88,18 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const button = (text) =>
     [...container.querySelectorAll('button')].find((element) => element.textContent === text);
+  // The product page has one button: add, then open the cart (as the cart popup does).
+  const buyNow = async () => {
+    await click(container.querySelector('.detail-buy'));
+    await act(async () => {
+      const changed = new Promise((resolve) =>
+        dom.addEventListener('hashchange', resolve, { once: true }),
+      );
+      dom.location.hash = '/keranjang';
+      await changed;
+      await settle();
+    });
+  };
   const click = (element) =>
     act(async () => {
       assert.ok(element, 'control exists');
@@ -275,7 +287,7 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
       container.querySelector('.detail-package-price').textContent.replace(/\u00a0/g, ' '),
       'Harga untuk 1 dus · ≈ Rp 14.583 / satuan',
     );
-    await click(button('Beli sekarang'));
+    await buyNow();
     assert.equal(container.querySelectorAll('.cart-item').length, 2);
     assert.equal(
       container.querySelector('.cart-item .purchase-packaging').textContent,

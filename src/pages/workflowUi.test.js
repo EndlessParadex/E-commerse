@@ -123,6 +123,18 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const button = (text) =>
     [...container.querySelectorAll('button')].find((element) => element.textContent === text);
+  // The product page has one button: add, then open the cart (as the cart popup does).
+  const buyNow = async () => {
+    await click(container.querySelector('.detail-buy'));
+    await act(async () => {
+      const changed = new Promise((resolve) =>
+        dom.addEventListener('hashchange', resolve, { once: true }),
+      );
+      dom.location.hash = '/keranjang';
+      await changed;
+      await settle();
+    });
+  };
   const click = (element) =>
     act(async () => {
       assert.ok(element, 'control exists');
@@ -308,11 +320,11 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     assert.equal(container.querySelector('.detail-stock-remaining').textContent, '1 pack');
     assert.equal(container.querySelector('.detail-stock').textContent, '');
     assert.equal(container.querySelector('button[aria-label="Tambah jumlah"]').disabled, true);
-    await click(button('Beli sekarang'));
+    await buyNow();
     await navigate('/produk/snack-pedas');
     for (let index = 0; index < 3; index++)
       await click(container.querySelector('button[aria-label="Tambah jumlah"]'));
-    await click(button('Beli sekarang'));
+    await buyNow();
     assert.equal(container.querySelectorAll('.cart-item').length, 2);
     await checkout();
     const first = orderModel.readOrders(dom.sessionStorage)[0];
@@ -351,7 +363,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await setStock('12');
     await navigate('/produk/QA-PACK');
     await click(container.querySelector('button[aria-label="Tambah jumlah"]'));
-    await click(button('Beli sekarang'));
+    await buyNow();
     await checkout();
     const second = orderModel.readOrders(dom.sessionStorage)[0];
     await click(container.querySelector('.payment-continue'));
@@ -361,7 +373,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await navigate('/admin/stok');
     assert.match(stockAmountText(), /12/);
     await navigate('/produk/QA-PACK');
-    await click(button('Beli sekarang'));
+    await buyNow();
     await checkout();
     await click(button('Batalkan pesanan'));
     await click(button('Ya, batalkan pesanan'));
@@ -440,7 +452,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await navigate('/admin/stok');
     assert.match(stockAmountText(), /12/);
     await navigate('/produk/QA-PACK');
-    await click(button('Beli sekarang'));
+    await buyNow();
     await act(async () =>
       workflow.setAvailableStock(
         catalog.products.find((product) => product.id === 'QA-PACK'),

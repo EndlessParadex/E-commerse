@@ -156,12 +156,12 @@ test('website: Sales memilih List Toko atau Belanja biasa, mode bertahan, dan pe
     await wait(
       () => destinationButton('Keranjang Pribadi').getAttribute('aria-pressed') === 'true',
     );
-    const addButton = container.querySelector('.detail-purchase-panel .detail-add');
+    const addButton = container.querySelector('.detail-purchase-panel .detail-buy');
     assert.ok(!addButton.disabled, 'barang dapat ditambahkan ke keranjang pribadi');
     await click(addButton);
     await wait(() =>
       /Berhasil ditambahkan/.test(
-        container.querySelector('.detail-purchase-panel .detail-add').textContent,
+        container.querySelector('.detail-purchase-panel .detail-buy').textContent,
       ),
     );
     await navigate('/keranjang');

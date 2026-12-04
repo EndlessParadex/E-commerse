@@ -766,6 +766,46 @@ test('Sales registers a store and its owner account after re-entering the Sales 
     );
     assert.equal(again.status, 409, 'a phone already used for login is refused');
     assert.equal(count(), before + 1, 'the refused second store was rolled back');
+    const ownerHint = /sudah terdaftar di BAM.*Minta Owner menautkan/;
+    assert.match(again.body.errors.phone, ownerHint, 'shown at the phone field, with what to do');
+
+    // A phone kept only as another account's WhatsApp contact (older email accounts).
+    app.db
+      .prepare('INSERT INTO user_contact_phones(user_id,phone,revision) VALUES(?,?,?)')
+      .run('other', '+6281311112222', 'r1');
+    const contact = await request(
+      app,
+      'POST',
+      path,
+      'sales',
+      body({ storeName: 'Toko Kontak', ownerName: 'Pak Kontak', phone: '081311112222' }),
+    );
+    assert.equal(contact.status, 409);
+    assert.match(contact.body.errors.phone, ownerHint);
+    assert.doesNotMatch(JSON.stringify(contact.body), /Akun other/, 'no other customer is named');
+
+    // A phone already on an existing store (whose owner logs in with another number).
+    app.b2bStores.create(owner, { ...newStore('Toko Lama'), phone: '081355556666' });
+    const storePhone = await request(
+      app,
+      'POST',
+      path,
+      'sales',
+      body({ storeName: 'Toko Lama Lagi', ownerName: 'Bu Lama', phone: '081355556666' }),
+    );
+    assert.equal(storePhone.status, 409);
+    assert.match(storePhone.body.errors.phone, ownerHint);
+    assert.doesNotMatch(JSON.stringify(storePhone.body), /Toko Lama"/);
+    assert.equal(
+      count(),
+      before + 2,
+      'only the Owner-made store was added; both refusals saved nothing',
+    );
+    assert.equal(
+      app.db.prepare("SELECT COUNT(*) AS n FROM users WHERE name IN ('Pak Kontak','Bu Lama')").get()
+        .n,
+      0,
+    );
   } finally {
     app.db.close();
   }

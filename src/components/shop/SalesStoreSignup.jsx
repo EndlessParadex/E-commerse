@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BelitungAddressFields from '../account/BelitungAddressFields';
 import './SalesStoreSignup.css';
 
@@ -11,6 +11,22 @@ const emptyValues = {
   password: '',
   passwordAgain: '',
   salesPassword: '',
+};
+// Form fields in page order → their input ids, to bring the first error into view.
+const fieldIds = {
+  storeName: 'store-name',
+  ownerName: 'owner-name',
+  phone: 'phone',
+  jalan: 'jalan',
+  desa: 'desa',
+  password: 'password',
+  passwordAgain: 'password-again',
+  salesPassword: 'sales-password',
+};
+// On a phone the submit button is far below most fields: show the first error, not nothing.
+const firstErrorId = (next) => {
+  const first = Object.keys(fieldIds).find((key) => next[key]);
+  return first ? 'signup-' + fieldIds[first] : null;
 };
 // Server field names → the inputs that show them.
 const serverField = {
@@ -32,6 +48,18 @@ export default function SalesStoreSignup({ onDone, onCancel }) {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState(null);
+  // Focus waits until the form is enabled again (a disabled input cannot take focus).
+  const focusAfter = useRef(null);
+  useEffect(() => {
+    if (busy || !focusAfter.current) return;
+    const input = document.getElementById(focusAfter.current);
+    focusAfter.current = null;
+    input?.focus();
+    input?.scrollIntoView?.({ block: 'center' });
+  });
+  const showFirstError = (next) => {
+    focusAfter.current = firstErrorId(next);
+  };
   const update = (field, value) => {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
@@ -72,11 +100,15 @@ export default function SalesStoreSignup({ onDone, onCancel }) {
     event.preventDefault();
     if (busy) return;
     if (values.password !== values.passwordAgain) {
-      setErrors({ passwordAgain: 'Kata sandi tidak sama. Minta pemilik toko mengetik ulang.' });
+      const next = { passwordAgain: 'Kata sandi tidak sama. Minta pemilik toko mengetik ulang.' };
+      setErrors(next);
+      showFirstError(next);
       return;
     }
     if (!values.salesPassword) {
-      setErrors({ salesPassword: 'Masukkan kata sandi akun Sales Anda.' });
+      const next = { salesPassword: 'Masukkan kata sandi akun Sales Anda.' };
+      setErrors(next);
+      showFirstError(next);
       return;
     }
     setBusy(true);
@@ -101,12 +133,18 @@ export default function SalesStoreSignup({ onDone, onCancel }) {
         const next = {};
         for (const [key, message] of Object.entries(payload?.errors || {}))
           next[serverField[key] || (key === 'form' ? 'form' : key)] = message;
-        if (response.status === 401 || response.status === 429)
+        // 401/429 from the password check belong to the Sales password field; the hourly
+        // store limit (too_many_stores) is a general message.
+        if (
+          payload?.error !== 'too_many_stores' &&
+          (response.status === 401 || response.status === 429)
+        )
           next.salesPassword = next.form || 'Kata sandi Sales tidak sesuai.';
         else if (!Object.keys(next).length)
           next.form = 'Toko belum dapat didaftarkan. Periksa koneksi lalu coba lagi.';
         if (next.salesPassword) delete next.form;
         setErrors(next);
+        showFirstError(next);
         return;
       }
       setCreated(payload.store);

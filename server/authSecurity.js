@@ -27,6 +27,8 @@ const DEFAULT_LIMITS = Object.freeze({
   registrationIp: 20,
   emailRequestIp: 20,
   emailRequestAccount: 3,
+  // Stores a Sales registers in the field: a busy day, not the 3/hour of email requests.
+  salesStoreAccount: 30,
 });
 export class AuthRateLimiter {
   constructor(db, now, overrides = {}) {
@@ -61,10 +63,15 @@ export class AuthRateLimiter {
               ['registrationIp', ip],
               ['emailRequestAccount', email],
             ]
-          : [
-              ['emailRequestIp', ip],
-              ['emailRequestAccount', email],
-            ];
+          : kind === 'salesStore'
+            ? [
+                ['registrationIp', ip],
+                ['salesStoreAccount', email],
+              ]
+            : [
+                ['emailRequestIp', ip],
+                ['emailRequestAccount', email],
+              ];
     const buckets = scopes.map(([scope, value]) => ({
       key: scope + ':' + hash(value),
       limit: this.limits[scope],
@@ -90,7 +97,7 @@ export class AuthRateLimiter {
       for (const bucket of buckets)
         upsert.run(
           bucket.key,
-          time + (bucket.key.startsWith('emailRequestAccount:') ? 3600000 : 60000),
+          time + (/^(emailRequestAccount|salesStoreAccount):/.test(bucket.key) ? 3600000 : 60000),
         );
       this.db.exec('COMMIT');
       return true;

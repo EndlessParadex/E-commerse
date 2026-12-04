@@ -94,10 +94,25 @@ test('Sales store signup: owner types their own password, Sales confirms with th
       'a server field error shows next to its field',
     );
     assert.equal(
+      dom.document.activeElement?.id,
+      'signup-phone',
+      'the first field with an error is brought into view and focused',
+    );
+    assert.equal(
       container.querySelector('#signup-sales-password').value,
       '',
       'the Sales password is cleared after every attempt',
     );
+
+    // The hourly store limit is a general message, not a wrong Sales password.
+    reply = {
+      status: 429,
+      body: { error: 'too_many_stores', errors: { form: 'Terlalu banyak pendaftaran toko.' } },
+    };
+    await type('#signup-sales-password', 'Sales-Rahasia-1');
+    await submit();
+    assert.match(container.querySelector('.signup-error.is-form').textContent, /Terlalu banyak/);
+    assert.equal(container.querySelector('#signup-sales-password-error'), null);
 
     reply = {
       status: 201,

@@ -72,12 +72,13 @@ test('staf katalog: buka Admin, ubah produk saja, tanpa akses data pelanggan', a
     assert.equal(me.role, 'user');
     assert.equal(me.adminAccess, 'catalog');
 
-    // Catalog pages of Admin open: stock, banners, promotions.
-    for (const path of ['/api/admin/inventory', '/api/admin/banners', '/api/admin/promotions'])
-      assert.equal((await call(app, 'GET', path, 'other')).status, 200, path);
+    // Only what Daftar produk needs: stock levels (no customer data).
+    assert.equal((await call(app, 'GET', '/api/admin/inventory', 'other')).status, 200);
 
     // Customer data stays closed, also when an Admin page marks the request.
     for (const path of [
+      '/api/admin/banners',
+      '/api/admin/promotions',
       '/api/admin/orders',
       '/api/admin/receivables',
       '/api/admin/approvals',
@@ -100,7 +101,7 @@ test('staf katalog: buka Admin, ubah produk saja, tanpa akses data pelanggan', a
     assert.notDeepEqual(all.body, own.body);
 
     // Changes outside the catalog are refused, even when marked as Admin.
-    const promotions = (await call(app, 'GET', '/api/admin/promotions', 'other')).body;
+    const promotions = (await call(app, 'GET', '/api/admin/promotions', 'operator')).body;
     assert.equal(
       (await call(app, 'PUT', '/api/admin/promotions', 'other', promotions, true)).status,
       403,
@@ -138,4 +139,101 @@ test('staf katalog: buka Admin, ubah produk saja, tanpa akses data pelanggan', a
   } finally {
     app.db.close();
   }
+});
+
+test('staf piutang: hanya Piutang, lihat dan catat pembayaran', async () => {
+  const app = createApp({ dbPath: ':memory:', logger: () => {} });
+  try {
+    const { actors } = seedSharedCart(app);
+    const target = app.accounts.get('other', actors.owner);
+    const result = app.accounts.change(actors.owner, 'other', {
+      action: 'customer-access',
+      revision: target.revision,
+      reason: 'Mengurus tagihan toko',
+      customerRole: '',
+      staffAccess: 'receivables',
+    });
+    assert.equal(result.user.staffAccess, 'receivables');
+    assert.equal(result.user.catalogStaff, false);
+    assert.match(result.message, /hanya Piutang/);
+    const me = (await call(app, 'GET', '/api/auth/me', 'other')).body.user;
+    assert.equal(me.role, 'user');
+    assert.equal(me.adminAccess, 'receivables');
+
+    assert.equal((await call(app, 'GET', '/api/admin/receivables', 'other')).status, 200);
+    assert.equal(
+      (await call(app, 'GET', '/api/admin/receivables/terms?storeId=x', 'other')).status,
+      200,
+    );
+    // Recording a payment runs as Admin: a store with no debt is refused for that reason,
+    // not because the account lacks access.
+    const payment = await call(app, 'POST', '/api/admin/receivables/payments', 'other', {
+      debtor: 'store:none',
+      amount: 1000,
+    });
+    assert.equal(payment.body.error, 'nothing_owed', JSON.stringify(payment.body));
+    // Due days stay with the owner.
+    assert.equal(
+      (await call(app, 'PUT', '/api/admin/receivables/terms', 'other', { storeId: 'x', days: 7 }))
+        .status,
+      403,
+    );
+    for (const path of [
+      '/api/admin/orders',
+      '/api/admin/inventory',
+      '/api/admin/approvals',
+      '/api/admin/readiness',
+      '/api/admin/b2b/carts',
+      '/api/admin/accounts',
+    ])
+      assert.equal((await call(app, 'GET', path, 'other', undefined, true)).status, 403, path);
+    assert.equal(
+      (await call(app, 'PUT', '/api/admin/catalog', 'other', { version: 1 })).status,
+      403,
+    );
+
+    // One kind at a time: switching to catalog staff closes Piutang.
+    app.accounts.change(actors.owner, 'other', {
+      action: 'customer-access',
+      revision: app.accounts.get('other', actors.owner).revision,
+      reason: 'Pindah ke katalog',
+      customerRole: '',
+      staffAccess: 'catalog',
+    });
+    assert.equal((await call(app, 'GET', '/api/admin/receivables', 'other')).status, 403);
+    assert.equal(
+      (await call(app, 'GET', '/api/auth/me', 'other')).body.user.adminAccess,
+      'catalog',
+    );
+    assert.throws(
+      () =>
+        app.accounts.change(actors.owner, 'other', {
+          action: 'customer-access',
+          revision: app.accounts.get('other', actors.owner).revision,
+          reason: 'Salah pilih',
+          customerRole: '',
+          staffAccess: 'gudang',
+        }),
+      /Staf piutang/,
+    );
+  } finally {
+    app.db.close();
+  }
+});
+
+test('staf: tabel lama tanpa kolom jenis tetap staf katalog', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { ensureStaffSchema } = await import('./catalogStaff.js');
+  const db = new DatabaseSync(':memory:');
+  db.exec(
+    'CREATE TABLE catalog_staff (user_id TEXT PRIMARY KEY, granted_by TEXT NOT NULL,updated_at INTEGER NOT NULL)',
+  );
+  db.prepare('INSERT INTO catalog_staff VALUES(?,?,?)').run('u1', 'owner', 1);
+  ensureStaffSchema(db);
+  ensureStaffSchema(db);
+  assert.equal(db.prepare('SELECT kind FROM catalog_staff').get().kind, 'catalog');
+  assert.throws(() =>
+    db.prepare("INSERT INTO catalog_staff VALUES('u2','owner',1,'gudang')").run(),
+  );
+  db.close();
 });

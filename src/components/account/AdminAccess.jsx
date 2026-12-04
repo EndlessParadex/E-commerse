@@ -1,16 +1,16 @@
 import { useEffect } from 'react';
 import { useDelivery } from '../../state/useDelivery';
-import { canOpenAdmin, isCatalogStaff, setCatalogStaffAdminMode } from '../../state/catalogStaff';
+import { canOpenAdmin, setCatalogStaffAdminMode, staffAccess } from '../../state/catalogStaff';
 
 export default function AdminAccess({ children }) {
   const { user, authLoading, authError } = useDelivery();
-  const staff = !authLoading && isCatalogStaff(user);
-  // Catalog staff: Admin requests are marked (and changes outside the catalog stopped) from the
+  const staff = authLoading ? '' : staffAccess(user);
+  // Staff: Admin requests are marked (and changes outside their part stopped) from the
   // first render, before any page starts loading. Turned off again when Admin closes.
   setCatalogStaffAdminMode(staff);
   useEffect(() => {
     setCatalogStaffAdminMode(staff);
-    return () => setCatalogStaffAdminMode(false);
+    return () => setCatalogStaffAdminMode('');
   }, [staff]);
   if (authLoading)
     return (

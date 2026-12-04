@@ -3,7 +3,7 @@ import AccountCenterIcon from './AccountCenterIcon';
 import { useDelivery } from '../../state/useDelivery';
 import './AccountMenu.css';
 import { canLeaveRoute, approveNextRoute } from '../../state/routeGuards';
-import { canOpenAdmin } from '../../state/catalogStaff';
+import { adminHome, canOpenAdmin } from '../../state/catalogStaff';
 
 function AccountMenuEntry({ icon, title, description, kind, children }) {
   return (
@@ -51,7 +51,7 @@ export default function AccountMenu({ onNavigate, profileActive = false, hidePro
           </a>
         )}
         {canOpenAdmin(user) && (
-          <a className="account-menu-link" href="#/admin" onClick={onNavigate}>
+          <a className="account-menu-link" href={adminHome(user)} onClick={onNavigate}>
             <AccountMenuEntry
               icon="admin"
               kind="admin"

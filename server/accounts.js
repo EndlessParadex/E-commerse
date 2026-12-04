@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { CatalogError } from './catalog.js';
 import { isStoreOwner } from './emailSettings.js';
 import { customerAccess, customerAccessSchema } from './customerAccess.js';
-import { catalogStaffSchema } from './catalogStaff.js';
+import { ensureStaffSchema, STAFF_KINDS } from './catalogStaff.js';
 import { customerRoles } from '../src/data/customerRoles.js';
 import { accountIsActive, accountIsApproved } from './accountAccess.js';
 import { normalizeWhatsApp } from '../src/state/whatsappModel.js';
@@ -12,7 +12,7 @@ const fail = (message, status = 422, code = 'validation_error') => {
 };
 const fields = `u.id,u.name,COALESCE(u.email,'') AS email,u.address,u.role,u.created_at AS createdAt,
   COALESCE(v.role,'') AS customerRole,
-  CASE WHEN c.user_id IS NOT NULL THEN 1 ELSE 0 END AS catalogStaff,
+  COALESCE(c.kind,'') AS staffAccess,
   COALESCE(a.revision,0) AS revision,a.disabled_at AS disabledAt,
   COALESCE(a.reason,'') AS reason,COALESCE(approval.status,'approved') AS approvalStatus,
   CASE WHEN o.user_id IS NOT NULL THEN 1 ELSE 0 END AS owner,
@@ -30,7 +30,7 @@ export class AccountRepository {
   constructor(db, now) {
     Object.assign(this, { db, now });
     db.exec(customerAccessSchema);
-    db.exec(catalogStaffSchema);
+    ensureStaffSchema(db);
     db.exec(`CREATE TABLE IF NOT EXISTS account_management_audit(
       id TEXT PRIMARY KEY,actor_id TEXT NOT NULL,target_id TEXT NOT NULL,
       action TEXT NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL
@@ -84,7 +84,8 @@ export class AccountRepository {
       address: row.address,
       role: row.owner ? 'owner' : row.role,
       customerRole: row.customerRole,
-      catalogStaff: row.role === 'user' && Boolean(row.catalogStaff),
+      staffAccess: row.role === 'user' ? row.staffAccess : '',
+      catalogStaff: row.role === 'user' && row.staffAccess === 'catalog',
       createdAt: row.createdAt,
       revision: row.revision,
       active: row.disabledAt == null && row.approvalStatus === 'approved',
@@ -327,6 +328,7 @@ export class AccountRepository {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       this.requireOwner(actor);
+      let staffAfter = null; // the Admin staff access after a customer-access change
       const target = this.get(id, actor);
       if (!target) fail('Akun tidak ditemukan. Muat ulang daftar akun.', 404, 'account_not_found');
       if (target.protectedReason) fail(target.protectedReason, 403, 'protected_account');
@@ -352,30 +354,45 @@ export class AccountRepository {
         const role = body.customerRole;
         if (typeof role !== 'string' || !Object.hasOwn(customerRoles, role))
           fail('Pilih Ketua, Wakil, Staf terpercaya, atau tanpa akses daftar pembeli.');
-        // Older pages send no catalogStaff: keep what the account has.
-        const staff = body.catalogStaff === undefined ? target.catalogStaff : body.catalogStaff;
-        if (typeof staff !== 'boolean') fail('Pilihan staf katalog tidak valid.');
+        // Admin staff access: '' (none), 'catalog' or 'receivables'. Older pages send a
+        // catalogStaff checkbox instead, or nothing: then keep what the account has.
+        const staff =
+          body.staffAccess !== undefined
+            ? body.staffAccess
+            : body.catalogStaff === undefined
+              ? target.staffAccess
+              : body.catalogStaff === true
+                ? 'catalog'
+                : body.catalogStaff === false
+                  ? ''
+                  : null;
+        if (staff !== '' && !STAFF_KINDS.includes(staff))
+          fail('Pilih akses Admin: tidak ada, Staf katalog, atau Staf piutang.');
         if (role && (!target.active || !target.contactVerified))
           fail(
             'Akun harus aktif dan email atau nomor WhatsApp-nya dikonfirmasi sebelum diberi akses daftar pembeli.',
           );
-        if (staff && !target.catalogStaff) {
+        if (staff && staff !== target.staffAccess) {
           if (target.role !== 'user')
-            fail('Staf katalog hanya untuk akun pembeli. Akun Admin sudah bisa mengubah katalog.');
+            fail(
+              'Akses staf hanya untuk akun pembeli. Akun Admin sudah bisa membuka seluruh Admin.',
+            );
           if (!target.active || !target.contactVerified)
             fail(
-              'Akun harus aktif dan email atau nomor WhatsApp-nya dikonfirmasi sebelum dijadikan staf katalog.',
+              'Akun harus aktif dan email atau nomor WhatsApp-nya dikonfirmasi sebelum dijadikan staf.',
             );
         }
-        if (role === target.customerRole && staff === target.catalogStaff)
+        staffAfter = staff;
+        if (role === target.customerRole && staff === target.staffAccess)
           fail('Izin akun belum berubah. Pilih izin baru atau tutup dialog.');
         if (staff)
           this.db
             .prepare(
-              `INSERT INTO catalog_staff(user_id,granted_by,updated_at) VALUES(?,?,?)
-            ON CONFLICT(user_id) DO UPDATE SET granted_by=excluded.granted_by,updated_at=excluded.updated_at`,
+              `INSERT INTO catalog_staff(user_id,granted_by,updated_at,kind) VALUES(?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET granted_by=excluded.granted_by,
+            updated_at=excluded.updated_at,kind=excluded.kind`,
             )
-            .run(id, actor.id, this.now());
+            .run(id, actor.id, this.now(), staff);
         else this.db.prepare('DELETE FROM catalog_staff WHERE user_id=?').run(id);
         if (role) {
           this.db
@@ -445,7 +462,7 @@ export class AccountRepository {
           action === 'customer-access'
             ? 'customer-access:' +
                 (body.customerRole || 'none') +
-                (body.catalogStaff === undefined ? '' : body.catalogStaff ? '+catalog' : '-catalog')
+                (staffAfter ? '+' + staffAfter : '-staff')
             : action,
           reason,
           this.now(),
@@ -457,11 +474,13 @@ export class AccountRepository {
           action === 'reset-password'
             ? 'Kata sandi sementara dibuat dan semua sesi lama akun diakhiri. Berikan kata sandi ini langsung kepada pemilik akun; ia dapat menggantinya di Akun saya → Keamanan.'
             : action === 'customer-access'
-              ? body.catalogStaff === true
-                ? 'Izin disimpan. Akun ini sekarang bisa membuka Admin: Daftar produk bisa diubah, halaman lain hanya dilihat. Minta rekan memuat ulang halaman.'
-                : body.customerRole
-                  ? 'Akses melihat daftar pembeli diberikan. Rekan dapat memuat ulang halaman atau masuk kembali untuk melihat menunya.'
-                  : 'Akses tim dicabut. Akun tetap dapat digunakan untuk berbelanja.'
+              ? staffAfter === 'catalog'
+                ? 'Izin disimpan. Akun ini sekarang bisa membuka Admin, hanya Daftar produk. Minta rekan memuat ulang halaman.'
+                : staffAfter === 'receivables'
+                  ? 'Izin disimpan. Akun ini sekarang bisa membuka Admin, hanya Piutang: melihat dan mencatat pembayaran. Minta rekan memuat ulang halaman.'
+                  : body.customerRole
+                    ? 'Akses melihat daftar pembeli diberikan. Rekan dapat memuat ulang halaman atau masuk kembali untuk melihat menunya.'
+                    : 'Akses tim dicabut. Akun tetap dapat digunakan untuk berbelanja.'
               : action === 'delete'
                 ? 'Akun berhasil dihapus.'
                 : action === 'disable'

@@ -53,7 +53,7 @@ import AdminStockPage from './AdminStockPage';
 import AdminOpsOverview from './AdminOpsOverview';
 import useAdminWorkCounts, { useStockCounts } from './useAdminWorkCounts';
 import { approveNextRoute } from '../state/routeGuards';
-import { isCatalogStaff, STAFF_VIEWS } from '../state/catalogStaff';
+import { adminHome, STAFF_LABELS, STAFF_VIEWS, staffAccess } from '../state/catalogStaff';
 // Load the final shared layer after every admin view's styles.
 import './AdminPage.css';
 import './AdminDesign2.css';
@@ -221,15 +221,17 @@ function ProductIdentity({ product }) {
 
 export default function AdminPage({ view = 'overview' }) {
   const delivery = useContext(DeliveryContext);
-  const staffMode = isCatalogStaff(delivery?.user);
-  // Pages with customer data are not shown to catalog staff (the server refuses them too).
-  const staffClosed = staffMode && !STAFF_VIEWS.includes(view);
+  // Staff see only their own part of Admin (the server refuses the rest too).
+  const staffKind = staffAccess(delivery?.user);
+  const staffMode = staffKind === 'catalog';
+  const staffViews = staffKind ? STAFF_VIEWS[staffKind] : null;
+  const staffClosed = Boolean(staffViews) && !staffViews.includes(view);
   const visibleItem = (item) =>
-    (!item.ownerOnly || delivery?.user?.isOwner) && (!staffMode || STAFF_VIEWS.includes(item.view));
+    (!item.ownerOnly || delivery?.user?.isOwner) && (!staffViews || staffViews.includes(item.view));
   const roleLabel = delivery?.user?.isOwner
     ? 'Pemilik BAM'
-    : staffMode
-      ? 'Staf katalog'
+    : staffKind
+      ? STAFF_LABELS[staffKind]
       : 'Admin operasional';
   const { profile: companyProfile } = useCompany();
   const [query, setQuery] = useState(() => {
@@ -758,12 +760,14 @@ export default function AdminPage({ view = 'overview' }) {
             </button>
           </section>
         )}
-        {staffMode && !staffClosed && (
+        {staffKind && !staffClosed && (
           <p className="admin-staff-notice" role="note">
-            <AdminIcon name={view === 'products' ? 'products' : 'overview'} />
-            {view === 'products'
-              ? 'Mode staf katalog: Anda bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.'
-              : 'Mode staf katalog: halaman ini hanya bisa dilihat. Perubahan hanya bisa dilakukan di Daftar produk.'}
+            <AdminIcon name={staffMode ? 'products' : 'receivables'} />
+            {!staffMode
+              ? 'Mode staf piutang: Anda bisa melihat piutang dan mencatat pembayaran. Jatuh tempo toko hanya bisa diubah Pemilik.'
+              : view === 'products'
+                ? 'Mode staf katalog: Anda bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.'
+                : 'Mode staf katalog: halaman ini hanya bisa dilihat, sebagai rujukan saat mengisi produk.'}
           </p>
         )}
         {importError && (
@@ -790,11 +794,12 @@ export default function AdminPage({ view = 'overview' }) {
           <section className="admin-next admin-staff-closed">
             <h2>Halaman ini khusus Admin</h2>
             <p>
-              Akun staf katalog hanya bisa membuka halaman katalog, stok, banner, dan promo. Data
-              pesanan, pelanggan, toko, dan piutang hanya untuk Admin.
+              {staffKind === 'receivables'
+                ? 'Akun staf piutang hanya bisa membuka Piutang. Data pesanan, pelanggan, toko, dan katalog hanya untuk Admin.'
+                : 'Akun staf katalog hanya bisa membuka Daftar produk. Data pesanan, pelanggan, toko, dan piutang hanya untuk Admin.'}
             </p>
-            <a className="admin-primary" href="#/admin/produk">
-              Buka Daftar produk
+            <a className="admin-primary" href={adminHome(delivery?.user)}>
+              {staffKind === 'receivables' ? 'Buka Piutang' : 'Buka Daftar produk'}
             </a>
           </section>
         ) : view === 'receivables' ? (

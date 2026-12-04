@@ -67,3 +67,17 @@ test('PC test seed: 50 login-ready accounts, random products, stores per Sales, 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('PC test seed: random prices are always valid, whatever the random seed', async () => {
+  // Seeds 1, 5 and 8 used to produce a struck-through price equal to the price, which the
+  // catalog refuses ("Harga produk tidak valid.").
+  for (const seed of [1, 5, 8]) {
+    const dir = mkdtempSync(join(tmpdir(), 'bam-pc-uji-seed-'));
+    try {
+      const made = await seedPcUji({ dbPath: join(dir, 'uji.sqlite'), seed });
+      assert.equal(made.products, 60, 'seed ' + seed);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});

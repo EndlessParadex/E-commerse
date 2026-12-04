@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AdminSectionIcon from '../components/admin/AdminSectionIcon';
 import { accountApi } from '../components/account/accountApi';
 import { useDelivery } from '../state/useDelivery';
+import { canOpenAdmin } from '../state/catalogStaff';
 import useUnsavedChanges from '../state/useUnsavedChanges';
 import ConfirmDialog from '../components/shop/ConfirmDialog';
 import './AdminAccountsPage.css';
@@ -166,8 +167,9 @@ export default function AdminApprovalsPage() {
       mounted.current = false;
     };
   }, []);
+  const allowed = canOpenAdmin(user);
   useEffect(() => {
-    if (user?.role !== 'admin') return;
+    if (!allowed) return;
     let active = true;
     const params = new URLSearchParams({ status, q: query.trim(), page: String(page) });
     accountApi('/api/admin/approvals?' + params)
@@ -180,7 +182,7 @@ export default function AdminApprovalsPage() {
     return () => {
       active = false;
     };
-  }, [requestKey, user?.role, status, query, page, reload]);
+  }, [requestKey, allowed, status, query, page, reload]);
   useEffect(() => {
     if (detail) detailTitleRef.current?.focus();
   }, [detail]);
@@ -252,7 +254,7 @@ export default function AdminApprovalsPage() {
       if (mounted.current) setBusy(false);
     }
   };
-  if (user?.role !== 'admin')
+  if (!allowed)
     return (
       <section className="admin-panel accounts-page">
         <h2>Akses admin diperlukan.</h2>

@@ -14,7 +14,7 @@ const actions = {
   disable: 'Nonaktifkan akun',
   reactivate: 'Aktifkan kembali',
   delete: 'Hapus akun',
-  'customer-access': 'Atur akses daftar pembeli',
+  'customer-access': 'Atur akses tim',
   'reset-password': 'Buat kata sandi sementara',
 };
 export default function AdminAccountsPage() {
@@ -37,6 +37,7 @@ export default function AdminAccountsPage() {
     [currentPassword, setCurrentPassword] = useState(''),
     [confirmEmail, setConfirmEmail] = useState(''),
     [customerRole, setCustomerRole] = useState(''),
+    [catalogStaff, setCatalogStaff] = useState(false),
     [actionError, setActionError] = useState(''),
     [busy, setBusy] = useState(false);
   const pending = useRef(false),
@@ -90,10 +91,9 @@ export default function AdminAccountsPage() {
   };
   const open = (account, action) => {
     setTarget({ account, action });
-    setReason(
-      action === 'customer-access' ? 'Mengatur akses tim untuk melihat daftar pembeli.' : '',
-    );
+    setReason(action === 'customer-access' ? 'Mengatur akses tim.' : '');
     setCustomerRole(account.customerRole || '');
+    setCatalogStaff(account.catalogStaff === true);
     setConfirmEmail('');
     setCurrentPassword('');
     setActionError('');
@@ -139,7 +139,9 @@ export default function AdminAccountsPage() {
           reason: reason.trim(),
           currentPassword,
           confirmEmail,
-          ...(target.action === 'customer-access' ? { customerRole } : {}),
+          ...(target.action === 'customer-access'
+            ? { customerRole, ...(target.account.role === 'user' ? { catalogStaff } : {}) }
+            : {}),
         },
       );
       if (!active.current) return;
@@ -238,6 +240,7 @@ export default function AdminAccountsPage() {
               <option value="owner">Pemilik toko</option>
               <option value="admin">Admin</option>
               <option value="user">Pembeli</option>
+              <option value="catalog">Staf katalog</option>
               {Object.entries(customerRoles)
                 .filter(([value]) => value)
                 .map(([value, label]) => (
@@ -382,15 +385,22 @@ export default function AdminAccountsPage() {
                         <strong>
                           {account.role === 'owner'
                             ? roles.owner
-                            : customerRoles[account.customerRole] && account.customerRole
-                              ? customerRoles[account.customerRole]
-                              : roles[account.role] || account.role}
+                            : account.catalogStaff
+                              ? 'Staf katalog'
+                              : customerRoles[account.customerRole] && account.customerRole
+                                ? customerRoles[account.customerRole]
+                                : roles[account.role] || account.role}
                         </strong>
-                        {account.customerRole && (
+                        {(account.customerRole || account.catalogStaff) && (
                           <span className="accounts-secondary">
                             {account.role === 'admin'
                               ? 'Admin + melihat daftar pembeli'
-                              : 'Hanya melihat daftar pembeli'}
+                              : account.catalogStaff
+                                ? 'Ubah Daftar produk, Admin lain hanya dilihat' +
+                                  (account.customerRole
+                                    ? ' · ' + customerRoles[account.customerRole]
+                                    : '')
+                                : 'Hanya melihat daftar pembeli'}
                           </span>
                         )}
                       </td>
@@ -543,7 +553,7 @@ export default function AdminAccountsPage() {
           </p>
           <p>
             {target.action === 'customer-access'
-              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Mereka menggunakan akun dan kata sandinya sendiri. Izin ini tidak memberi akses mengubah atau menghapus akun.'
+              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Staf katalog juga bisa membuka Admin. Mereka menggunakan akun dan kata sandinya sendiri dan tidak bisa mengubah atau menghapus akun.'
               : target.action === 'reset-password'
                 ? 'Kata sandi akun diganti dengan kata sandi acak yang ditampilkan sekali setelah ini. Semua sesi lama akun diakhiri. Pakai hanya jika pemilik akun meminta dan identitasnya sudah Anda pastikan.'
                 : target.action === 'delete'
@@ -581,6 +591,30 @@ export default function AdminAccountsPage() {
                     ? 'Ketiga peran memiliki akses melihat yang sama. Pilih Tanpa akses untuk mencabut izin.'
                     : 'Akun harus aktif dan email atau nomor WhatsApp-nya dikonfirmasi sebelum diberi izin. Izin yang sudah ada tetap dapat dicabut.'}
                 </p>
+                {target.account.role === 'user' && (
+                  <>
+                    <label className="accounts-check" htmlFor="account-catalog-staff">
+                      <input
+                        id="account-catalog-staff"
+                        type="checkbox"
+                        checked={catalogStaff}
+                        onChange={(event) => setCatalogStaff(event.target.checked)}
+                        disabled={
+                          busy ||
+                          (!target.account.catalogStaff &&
+                            (!target.account.active || !target.account.contactVerified))
+                        }
+                        aria-describedby="account-catalog-help"
+                      />
+                      <span>Staf katalog: boleh membuka Admin</span>
+                    </label>
+                    <p id="account-catalog-help" className="accounts-secondary">
+                      Bisa menambah, mengubah, dan menghapus produk di Daftar produk. Halaman Admin
+                      lain hanya bisa dilihat, termasuk pesanan, piutang, dan data akun. PT pemasok,
+                      merek, dan kategori tetap hanya bisa diubah Admin.
+                    </p>
+                  </>
+                )}
               </>
             )}
             <label htmlFor="account-action-reason">Alasan</label>

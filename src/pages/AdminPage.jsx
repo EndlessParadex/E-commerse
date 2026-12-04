@@ -53,6 +53,7 @@ import AdminStockPage from './AdminStockPage';
 import AdminOpsOverview from './AdminOpsOverview';
 import useAdminWorkCounts, { useStockCounts } from './useAdminWorkCounts';
 import { approveNextRoute } from '../state/routeGuards';
+import { isCatalogStaff } from '../state/catalogStaff';
 // Load the final shared layer after every admin view's styles.
 import './AdminPage.css';
 import './AdminDesign2.css';
@@ -220,6 +221,12 @@ function ProductIdentity({ product }) {
 
 export default function AdminPage({ view = 'overview' }) {
   const delivery = useContext(DeliveryContext);
+  const staffMode = isCatalogStaff(delivery?.user);
+  const roleLabel = delivery?.user?.isOwner
+    ? 'Pemilik BAM'
+    : staffMode
+      ? 'Staf katalog'
+      : 'Admin operasional';
   const { profile: companyProfile } = useCompany();
   const [query, setQuery] = useState(() => {
     try {
@@ -642,9 +649,7 @@ export default function AdminPage({ view = 'overview' }) {
           </a>
         </nav>
         <div className="admin-sidebar-footer">
-          <span className="admin-access-role">
-            {delivery?.user?.isOwner ? 'Pemilik BAM' : 'Admin operasional'}
-          </span>
+          <span className="admin-access-role">{roleLabel}</span>
           <p className="admin-sidebar-caption">{companyProfile.legalName}</p>
         </div>
       </aside>
@@ -685,7 +690,7 @@ export default function AdminPage({ view = 'overview' }) {
             <AccountAvatar user={delivery?.user || { name: 'A' }} className="admin-topbar-avatar" />
             <div>
               <strong>{delivery?.user?.name || 'Admin BAM'}</strong>
-              <small>{delivery?.user?.isOwner ? 'Pemilik BAM' : 'Admin operasional'}</small>
+              <small>{roleLabel}</small>
             </div>
           </a>
         </div>
@@ -748,6 +753,14 @@ export default function AdminPage({ view = 'overview' }) {
               {importing ? 'Mengimpor…' : 'Impor katalog dari browser'}
             </button>
           </section>
+        )}
+        {staffMode && (
+          <p className="admin-staff-notice" role="note">
+            <AdminIcon name={view === 'products' ? 'products' : 'overview'} />
+            {view === 'products'
+              ? 'Mode staf katalog: Anda bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.'
+              : 'Mode staf katalog: halaman ini hanya bisa dilihat. Perubahan hanya bisa dilakukan di Daftar produk.'}
+          </p>
         )}
         {importError && (
           <p className="admin-form-alert" role="alert">

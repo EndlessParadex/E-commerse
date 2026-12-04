@@ -343,3 +343,25 @@
     -webkit-backdrop-filter: none;
   }
 }
+
+/* Catalog staff see which pages they may change. */
+.admin-shell .admin-staff-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--tone-info) 35%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--tone-info) 12%, var(--future-glass-strong));
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.admin-shell .admin-staff-notice .admin-icon {
+  flex: none;
+  color: var(--tone-info);
+  width: 18px;
+  height: 18px;
+}

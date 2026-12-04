@@ -35,6 +35,7 @@ import { SharedCartRepository } from './sharedCarts.js';
 import { b2bCutoffFromEnv } from './b2bCutoff.js';
 import { B2BFinalizationRepository } from './b2bFinalization.js';
 import { customerAccess } from './customerAccess.js';
+import { isCatalogStaff, staffActor } from './catalogStaff.js';
 import { PhoneVerificationRepository } from './phoneVerification.js';
 import { PhoneLoginDirectory } from './phoneLoginDirectory.js';
 import { normalizeWhatsApp } from '../src/state/whatsappModel.js';
@@ -394,6 +395,7 @@ export function createApp({
         ?.verified_at ?? null,
     isOwner: isStoreOwner(db, user),
     ...customerAccess(db, user),
+    adminAccess: user.role === 'admin' ? 'full' : isCatalogStaff(db, user) ? 'catalog' : '',
   });
   const workflow = new WorkflowRepository(db, catalog, company, now, reservationPolicy, messages);
   installCommerce(workflow, identity, messages, { codOnly: !legacyCommerceFixture });
@@ -422,7 +424,7 @@ export function createApp({
   catalog.afterWrite = () => workflow.ensureInventory();
   const token = (req) =>
     req.headers.cookie?.match(/(?:^|;\s*)bam_session=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1];
-  const currentUser = (req) => {
+  const sessionUser = (req) => {
     const value = token(req);
     if (!value) return null;
     return (
@@ -433,6 +435,9 @@ export function createApp({
         .get(digest(value), Date.now()) || null
     );
   };
+  // Catalog staff run Admin reads and catalog saves as Admin; see server/catalogStaff.js.
+  const currentUser = (req) =>
+    staffActor(db, sessionUser(req), req, new URL(req.url, 'http://bam.local').pathname);
   const sessionHeaders = (userId) => {
     const value = randomBytes(32).toString('base64url');
     db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now());
@@ -1166,7 +1171,11 @@ export function createApp({
         return json(
           res,
           200,
-          catalog.publicSnapshot(catalog.save(await readBody(req, 20 * 1024 * 1024))),
+          catalog.publicSnapshot(
+            catalog.save(await readBody(req, 20 * 1024 * 1024), {
+              lockMasters: user.catalogStaff === true,
+            }),
+          ),
         );
       }
       if (req.method === 'GET' && path === '/api/auth/me') {

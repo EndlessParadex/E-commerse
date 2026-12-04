@@ -128,6 +128,13 @@ function photoAsset(dataUrl) {
 /** True when any catalog row still holds an inline data URL (databases from before 0025). */
 const INLINE_PHOTO = '%data:image/%';
 
+/** JSON with object keys sorted, so the same data compares equal whatever the key order. */
+const stableJson = (value) =>
+  JSON.stringify(value, (key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : item,
+  );
 export function normalizeCatalog(input, current = null) {
   try {
     if (input?.version !== 1 || !input.masters) fail('Format katalog tidak valid.');
@@ -654,7 +661,8 @@ export class CatalogRepository {
       ? { hash: row.hash, contentType: row.content_type, bytes: Buffer.from(row.bytes) }
       : null;
   }
-  save(input) {
+  /** lockMasters: catalog staff may change products only, not suppliers, brands or categories. */
+  save(input, { lockMasters = false } = {}) {
     const db = this.db;
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -678,6 +686,12 @@ export class CatalogRepository {
         return value;
       });
       const next = this.storePhotos(normalizeCatalog(input, current));
+      if (lockMasters && stableJson(next.masters) !== stableJson(current.masters))
+        throw new CatalogError(
+          'Akun staf katalog hanya bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.',
+          403,
+          'forbidden',
+        );
       this.write(next);
       this.afterWrite?.();
       db.prepare('UPDATE catalog_meta SET revision=revision+1 WHERE id=1').run();

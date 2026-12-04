@@ -295,7 +295,7 @@ async function persistServer(masters, nextEdits, result) {
         response.status === 401
           ? 'Sesi sudah berakhir. Masuk kembali sebagai admin.'
           : response.status === 403
-            ? 'Akun ini tidak memiliki akses admin.'
+            ? payload.errors?.form || 'Akun ini tidak memiliki akses admin.'
             : response.status === 409
               ? 'Katalog di server sudah berubah. Salin isian yang diperlukan, lalu muat ulang halaman sebelum menyimpan lagi.'
               : payload.errors?.form || 'Perubahan belum tersimpan. Coba kembali.';

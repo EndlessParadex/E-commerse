@@ -3,6 +3,7 @@ import AccountCenterIcon from './AccountCenterIcon';
 import { useDelivery } from '../../state/useDelivery';
 import './AccountMenu.css';
 import { canLeaveRoute, approveNextRoute } from '../../state/routeGuards';
+import { canOpenAdmin } from '../../state/catalogStaff';
 
 function AccountMenuEntry({ icon, title, description, kind, children }) {
   return (
@@ -49,13 +50,17 @@ export default function AccountMenu({ onNavigate, profileActive = false, hidePro
             />
           </a>
         )}
-        {user?.role === 'admin' && (
+        {canOpenAdmin(user) && (
           <a className="account-menu-link" href="#/admin" onClick={onNavigate}>
             <AccountMenuEntry
               icon="admin"
               kind="admin"
               title="Ruang admin"
-              description="Kelola katalog dan pemasok"
+              description={
+                user.role === 'admin'
+                  ? 'Kelola katalog dan pemasok'
+                  : 'Ubah Daftar produk, halaman lain hanya dilihat'
+              }
             />
           </a>
         )}

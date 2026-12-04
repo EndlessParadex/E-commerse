@@ -9,6 +9,7 @@
     "create-admin": "node server/create-admin.js",
     "create-owner": "node server/create-admin.js --owner",
     "seed:pc": "node tools/seed-pc-demo.mjs",
+    "seed:pc:uji": "node tools/seed-pc-uji.mjs",
     "import:katalog": "node tools/import-katalog.mjs",
     "katalog:pindah": "node tools/pindah-kategori.mjs",
     "reset:pc-passwords": "node tools/reset-pc-demo-passwords.mjs",

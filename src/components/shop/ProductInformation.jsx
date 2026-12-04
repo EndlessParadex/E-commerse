@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { workflowUsesServer } from '../../data/adminStore';
 import { supplierHref } from '../../data/suppliers';
 import { purchasePackagingChoice } from '../../data/packagingPresentation';
 import './ProductInformation.css';
@@ -17,9 +16,6 @@ export default function ProductInformation({
   supplier,
   subcategory,
   description,
-  companyProfile,
-  sharedCart,
-  codOnly,
 }) {
   const [active, setActive] = useState('detail');
   const [expanded, setExpanded] = useState(false);
@@ -166,39 +162,6 @@ export default function ProductInformation({
           )}
         </div>
       </div>
-      <section className="detail-information-delivery" aria-labelledby="detail-delivery-title">
-        <h3 id="detail-delivery-title">Pengiriman</h3>
-        <p>
-          {workflowUsesServer
-            ? sharedCart?.enabled
-              ? 'Barang disiapkan dari keranjang toko setelah Admin memeriksa harga dan stok lalu memfinalisasi pesanan. Pengiriman gratis, pembayaran COD saat barang diterima. Tanggal keranjang adalah rencana pengiriman.'
-              : codOnly
-                ? 'Pengiriman gratis. Harga checkout sudah final; pembayaran COD dilakukan saat barang diterima.'
-                : 'Toko menetapkan ongkir sesuai barang, tujuan, dan kurir. Anda menyetujui total akhir sebelum membayar.'
-            : 'Pilihan pengiriman dan ongkir ditampilkan saat checkout.'}
-        </p>
-        <p className="detail-description-note">
-          {workflowUsesServer
-            ? 'Stok mengikuti data toko. Pesanan tersimpan di akun Anda dan diantar oleh sopir BAM.'
-            : 'Ketersediaan stok dan proses pembelian masih berupa simulasi.'}
-        </p>
-        <div className="detail-benefits">
-          <div>
-            <span aria-hidden="true">🚚</span>
-            <p>
-              <strong>Pengiriman aman</strong>
-              <small>Alamat dikirim sesuai profil kamu</small>
-            </p>
-          </div>
-          <div>
-            <span aria-hidden="true">🛡️</span>
-            <p>
-              <strong>Belanja lebih tenang</strong>
-              <small>Produk pilihan {companyProfile.shortName}.</small>
-            </p>
-          </div>
-        </div>
-      </section>
     </section>
   );
 }

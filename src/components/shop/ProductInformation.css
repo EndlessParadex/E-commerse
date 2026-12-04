@@ -167,23 +167,6 @@
 .detail-supplier-summary a:hover {
   text-decoration: underline;
 }
-.detail-information-delivery {
-  padding-top: 20px;
-}
-.detail-information-delivery h3 {
-  font-size: 1rem;
-  margin-bottom: 10px;
-}
-.detail-information-delivery > p {
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.7;
-}
-.detail-information-delivery .detail-description-note {
-  margin-top: 8px;
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
-}
 .detail-information :is(button, a, summary, [role='tabpanel']):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;

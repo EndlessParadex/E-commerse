@@ -97,6 +97,11 @@ test('Sales preview: Owner/Admin see one Sales home, read only', async () => {
     assert.ok(card, 'the Sales store is listed');
     assert.equal(card.querySelector('.sales-card-go'), null, 'no cart button here');
     assert.equal(
+      container.querySelector('.sales-board-register'),
+      null,
+      'the preview cannot register stores',
+    );
+    assert.equal(
       card.querySelector('.sales-card-wa').getAttribute('href'),
       'https://wa.me/6281234567890',
     );

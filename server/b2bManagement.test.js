@@ -669,3 +669,104 @@ test('Visit summary: stores and filled carts for seven days, scoped like the sto
     app.db.close();
   }
 });
+
+test('Sales registers a store and its owner account after re-entering the Sales password', async () => {
+  const app = createApp({
+    dbPath: ':memory:',
+    logger: () => {},
+    // Fixture accounts have no real hashes: only this password counts as the Sales password.
+    passwordCheck: async (value) => value === 'Sales-Rahasia-1',
+  });
+  seed(app);
+  try {
+    const owner = { id: 'owner', role: 'admin' };
+    app.b2bStores.appointSales(owner, 'sales');
+    const path = '/api/b2b/sales/stores';
+    const body = (overrides = {}) => ({
+      currentPassword: 'Sales-Rahasia-1',
+      storeName: 'Toko Baru Sejahtera',
+      ownerName: 'Ibu Sari',
+      phone: '081298765432',
+      password: 'pemilik-toko-1',
+      street: 'Jl. Sudirman No. 12',
+      villageCode: '19.02.01.1001',
+      ...overrides,
+    });
+    const count = () => app.db.prepare('SELECT COUNT(*) AS n FROM b2b_stores').get().n;
+    const before = count();
+
+    assert.equal((await request(app, 'POST', path, 'buyer', body())).status, 403, 'buyers cannot');
+    assert.equal((await request(app, 'POST', path, 'owner', body())).status, 403, 'only a Sales');
+    const wrong = await request(app, 'POST', path, 'sales', body({ currentPassword: 'salah' }));
+    assert.equal(wrong.status, 401, 'a wrong Sales password stops it');
+    const invalid = await request(
+      app,
+      'POST',
+      path,
+      'sales',
+      body({ storeName: 'A', phone: '12' }),
+    );
+    assert.equal(invalid.status, 422);
+    assert.equal(count(), before, 'nothing is created on any refusal');
+
+    const created = await request(app, 'POST', path, 'sales', body());
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const store = created.body.store;
+    assert.equal(store.storeName, 'Toko Baru Sejahtera');
+    assert.equal(store.phone, '+6281298765432');
+    assert.match(store.address, /Jl\. Sudirman No\. 12/);
+    assert.equal(store.deliverySchedule, null, 'the Owner sets the schedule later');
+    const ownerId = store.owner.id;
+    const account = app.db.prepare('SELECT name,role FROM users WHERE id=?').get(ownerId);
+    assert.deepEqual({ ...account }, { name: 'Ibu Sari', role: 'user' });
+    // The owner's own password (typed by them) is what is stored, with the real hash.
+    const { verifyPassword } = await import('./authSecurity.js');
+    const hash = app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(ownerId);
+    assert.equal(await verifyPassword('pemilik-toko-1', hash.password_hash), true);
+    assert.equal(
+      app.db.prepare('SELECT user_id FROM phone_login_numbers WHERE phone=?').get('+6281298765432')
+        ?.user_id,
+      ownerId,
+      'the owner logs in with the phone number given',
+    );
+    assert.deepEqual(
+      {
+        ...app.db
+          .prepare('SELECT status,decided_by AS by FROM account_approvals WHERE user_id=?')
+          .get(ownerId),
+      },
+      { status: 'approved', by: 'sales' },
+      'active at once, approved by that Sales',
+    );
+    assert.ok(
+      app.db
+        .prepare('SELECT 1 FROM b2b_sales_assignments WHERE store_id=? AND sales_user_id=?')
+        .get(store.id, 'sales'),
+      'assigned to the Sales who registered it',
+    );
+    assert.ok(
+      app.db
+        .prepare(
+          "SELECT 1 FROM b2b_store_audit WHERE store_id=? AND actor_id='sales' AND action='store_registered_by_sales'",
+        )
+        .get(store.id),
+    );
+    const list = (await request(app, 'GET', '/api/b2b/stores?page=1', 'sales')).body;
+    assert.ok(
+      list.stores.some((item) => item.id === store.id),
+      'it shows in the Sales list',
+    );
+
+    const again = await request(
+      app,
+      'POST',
+      path,
+      'sales',
+      body({ storeName: 'Toko Lain', ownerName: 'Pak Budi' }),
+    );
+    assert.equal(again.status, 409, 'a phone already used for login is refused');
+    assert.equal(count(), before + 1, 'the refused second store was rolled back');
+  } finally {
+    app.db.close();
+  }
+});

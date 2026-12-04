@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import SalesVisitBoard from './SalesVisitBoard';
+import SalesStoreSignup from './SalesStoreSignup';
 import { storeCartTarget } from '../../data/storeCartTarget';
 import StoreBuyerDashboard from './StoreBuyerDashboard';
 import './B2BHomeExperience.css';
@@ -12,6 +13,7 @@ import './B2BHomeExperience.css';
 export default function B2BHomeExperience({ shared, onCartMode }) {
   const sales = shared.role === 'sales';
   const [selecting, setSelecting] = useState(false);
+  const [registering, setRegistering] = useState(false);
   // From a visit-day tab the cart opens for that day; otherwise for the next delivery.
   const selectStore = async (store, visitDate) => {
     if (selecting || shared.busy || shared.uncertain || shared.reading) return;
@@ -42,7 +44,22 @@ export default function B2BHomeExperience({ shared, onCartMode }) {
           <span aria-hidden="true">→</span>
         </a>
       )}
-      <SalesVisitBoard shared={shared} onChoose={selectStore} />
+      {registering ? (
+        <SalesStoreSignup
+          // The new store must appear under "Semua toko" when the Sales comes back.
+          onDone={() => void shared.findStores?.()}
+          onCancel={() => setRegistering(false)}
+        />
+      ) : (
+        <SalesVisitBoard
+          shared={shared}
+          onChoose={selectStore}
+          onRegister={() => {
+            setRegistering(true);
+            window.scrollTo?.(0, 0);
+          }}
+        />
+      )}
       <nav className="bam-sales-home-links" aria-label="Akses lain Sales">
         <a href="#/cari?q=" onClick={() => onCartMode?.('personal')}>
           Belanja pribadi <span aria-hidden="true">→</span>

@@ -460,36 +460,44 @@ export function createApp({
       return false;
     }
   };
-  const confirmOwnerPassword = async (owner, value, ip) => {
-    if (!isStoreOwner(db, owner))
-      throw new CatalogError('Akses pemilik diperlukan.', 403, 'forbidden');
+  // Re-enter your own password before a sensitive action. Same throttling as login, and the
+  // access check runs again afterwards in case it changed while the password was verified.
+  const confirmAccountPassword = async (user, value, ip, access) => {
+    if (!access.allowed()) throw new CatalogError(access.denied, 403, 'forbidden');
     if (typeof value !== 'string' || !value || value.length > 128)
       throw new CatalogError(
-        'Masukkan kata sandi akun pemilik untuk melanjutkan.',
+        `Masukkan kata sandi ${access.who} untuk melanjutkan.`,
         422,
         'validation_error',
       );
-    const stored = db.prepare('SELECT password_hash FROM users WHERE id=?').get(owner.id);
+    const stored = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id);
     const matches = await passwordQueue.run(ip, async () => {
-      const delay = limiter.loginDelay(ip, accountRateKey(owner));
+      const delay = limiter.loginDelay(ip, accountRateKey(user));
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       return passwordCheck(value, stored.password_hash);
     });
     if (!matches) {
-      const allowed = limiter.take('login', ip, accountRateKey(owner));
+      const allowed = limiter.take('login', ip, accountRateKey(user));
       throw new CatalogError(
-        'Kata sandi akun pemilik tidak sesuai. Periksa kembali atau coba beberapa saat lagi.',
+        `Kata sandi ${access.who} tidak sesuai. Periksa kembali atau coba beberapa saat lagi.`,
         allowed ? 401 : 429,
         allowed ? 'invalid_credentials' : 'rate_limited',
       );
     }
     if (
-      !isStoreOwner(db, owner) ||
-      db.prepare('SELECT password_hash FROM users WHERE id=?').get(owner.id)?.password_hash !==
+      !access.allowed() ||
+      db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id)?.password_hash !==
         stored.password_hash
     )
-      throw new CatalogError('Akses pemilik telah berubah. Masuk kembali.', 403, 'forbidden');
+      throw new CatalogError(access.changed, 403, 'forbidden');
   };
+  const confirmOwnerPassword = (owner, value, ip) =>
+    confirmAccountPassword(owner, value, ip, {
+      allowed: () => isStoreOwner(db, owner),
+      who: 'akun pemilik',
+      denied: 'Akses pemilik diperlukan.',
+      changed: 'Akses pemilik telah berubah. Masuk kembali.',
+    });
   const confirmApprovalPassword = async (actor, value, ip) => {
     if (actor.role !== 'admin' || !accountIsApproved(db, actor.id))
       throw new CatalogError('Akses Admin atau Pemilik diperlukan.', 403, 'forbidden');
@@ -700,6 +708,7 @@ export function createApp({
         path === '/api/b2b/stores' ||
         path === '/api/b2b/sales' ||
         path === '/api/b2b/visit-summary' ||
+        path === '/api/b2b/sales/stores' ||
         path === '/api/b2b/accounts' ||
         path === '/api/b2b/sales/appoint' ||
         path === '/api/b2b/stores/create' ||
@@ -752,6 +761,57 @@ export function createApp({
             await readBody(req, 12000),
           );
           return json(res, 200, { store: updated });
+        }
+        // A Sales registers a new store and its owner's account; the Sales password is asked
+        // again so nobody holding an unlocked phone can add stores.
+        if (req.method === 'POST' && path === '/api/b2b/sales/stores') {
+          const ip = clientIp(req);
+          const body = await readBody(req);
+          await confirmAccountPassword(actor, body?.currentPassword, ip, {
+            allowed: () => b2bStores.isSales(actor.id),
+            who: 'akun Sales Anda',
+            denied: 'Hanya Sales yang dapat mendaftarkan toko dari sini.',
+            changed: 'Akses Sales telah berubah. Masuk kembali.',
+          });
+          const fields = authFields(
+            {
+              name: body?.ownerName,
+              phone: body?.phone,
+              password: body?.password,
+              street: body?.street,
+              villageCode: body?.villageCode,
+            },
+            true,
+          );
+          const storeName = typeof body?.storeName === 'string' ? body.storeName.trim() : '';
+          if (storeName.length < 2 || storeName.length > 100)
+            fields.errors.storeName = 'Nama toko harus berisi 2–100 karakter.';
+          if (Object.keys(fields.errors).length)
+            return sendError(res, 422, 'validation_error', fields.errors);
+          if (!limiter.take('register', ip, 'sales-store:' + actor.id))
+            return sendError(res, 429, 'rate_limited', {
+              form: 'Terlalu banyak pendaftaran toko. Coba lagi nanti.',
+            });
+          const passwordHash = await passwordQueue.run(ip, () => hashPassword(fields.password));
+          const store = b2bStores.registerBySales(
+            actor,
+            { storeName },
+            {
+              name: fields.name,
+              phone: fields.phone,
+              address: fields.address,
+              street: fields.street,
+              villageCode: fields.villageCode,
+              passwordHash,
+              claimPhone: (userId, phone) => {
+                phoneDirectory.claim(userId, phone);
+                db.prepare(
+                  'INSERT INTO user_contact_phones(user_id,phone,revision) VALUES(?,?,?)',
+                ).run(userId, phone, randomUUID());
+              },
+            },
+          );
+          return json(res, 201, { store });
         }
         if (req.method === 'GET' && path === '/api/b2b/visit-summary')
           return json(

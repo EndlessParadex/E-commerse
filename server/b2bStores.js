@@ -557,6 +557,62 @@ export class B2BStoreRepository {
       return this.store(id);
     });
   }
+  /**
+   * A Sales registers a new store with its owner's buyer account, in one transaction:
+   * the account (approved at once, approved by this Sales), the store at the same address,
+   * the owner link and the assignment to this Sales. The Owner sets the schedule later.
+   * The caller has already confirmed the Sales password and hashed the owner's password.
+   */
+  registerBySales(actor, body, account) {
+    if (!this.isSales(actor.id))
+      fail('Hanya Sales yang dapat mendaftarkan toko dari sini.', 403, 'forbidden');
+    validUser(this.db, actor.id);
+    const name = required(body?.storeName, 'Nama toko', 2, 100);
+    const phone = phoneNumber(account.phone);
+    const address = required(account.address, 'Alamat toko', 10, 500);
+    return this.transaction(() => {
+      const userId = randomUUID();
+      const now = this.now();
+      this.db
+        .prepare("INSERT INTO users VALUES(?,?,?,?,?,?,'user')")
+        .run(
+          userId,
+          account.name,
+          null,
+          address,
+          account.passwordHash,
+          new Date(now).toISOString(),
+        );
+      this.db
+        .prepare(
+          "INSERT INTO account_approvals(user_id,status,decided_by,decided_at) VALUES(?,'approved',?,?)",
+        )
+        .run(userId, actor.id, now);
+      this.db
+        .prepare('INSERT INTO user_addresses(user_id,street,village_code) VALUES(?,?,?)')
+        .run(userId, account.street, account.villageCode);
+      // Throws phone_unavailable (409) when the number already logs in to another account;
+      // the whole registration then rolls back.
+      account.claimPhone(userId, account.phone);
+      const codeNumber = Number(
+        this.db.prepare('INSERT INTO b2b_store_sequences DEFAULT VALUES').run().lastInsertRowid,
+      );
+      const id = randomUUID();
+      this.db
+        .prepare(
+          'INSERT INTO b2b_stores(id,store_code,store_name,phone,address,created_by,created_at) VALUES(?,?,?,?,?,?,?)',
+        )
+        .run(id, 'TKB-' + String(codeNumber).padStart(6, '0'), name, phone, address, actor.id, now);
+      this.linkStoreOwner(actor, id, userId);
+      this.db
+        .prepare(
+          'INSERT INTO b2b_sales_assignments(store_id,sales_user_id,assigned_by,assigned_at) VALUES(?,?,?,?)',
+        )
+        .run(id, actor.id, actor.id, now);
+      this.record(actor, 'store_registered_by_sales', id, userId);
+      return this.store(id);
+    });
+  }
   appointSales(actor, userId) {
     this.requireOwner(actor);
     const user = validUser(this.db, userId);

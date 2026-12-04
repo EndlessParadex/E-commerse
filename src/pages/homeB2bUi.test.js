@@ -178,6 +178,20 @@ test('role home: Sales sees only assigned stores, buyer sees its store and serve
     assert.equal(chosen[0].date, addDays(today, 1), 'the cart opens for the visit day picked');
     assert.equal(modes.at(-1), 'store');
     assert.equal(dom.location.hash, '#/keranjang');
+    // "Daftar toko" opens the signup form in place of the board, and back again.
+    const register = container.querySelector('.sales-board-register');
+    assert.match(register.textContent, /Daftar toko/);
+    await act(async () => {
+      register.click();
+      await flush();
+    });
+    assert.ok(container.querySelector('.sales-signup'), 'the signup form replaces the board');
+    assert.equal(container.querySelector('.sales-board'), null);
+    await act(async () => {
+      container.querySelector('.sales-signup-secondary').click();
+      await flush();
+    });
+    assert.ok(container.querySelector('.sales-board'), 'Kembali returns to the schedule');
     const personal = container.querySelector('.bam-sales-home-links a[href="#/cari?q="]');
     assert.match(personal.textContent, /Belanja pribadi/);
     await act(async () => {

@@ -87,7 +87,13 @@ function ChatIcon() {
  * per store with the next step for its cart. Used on the Sales home and, read only, in the
  * Owner/Admin preview. Stores and counts come from the server, already scoped to the Sales.
  */
-export default function SalesVisitBoard({ shared, onChoose, readOnly = false, headingLevel = 1 }) {
+export default function SalesVisitBoard({
+  shared,
+  onChoose,
+  onRegister,
+  readOnly = false,
+  headingLevel = 1,
+}) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const [today] = useState(wibToday);
   const days = Array.from({ length: 7 }, (_, index) => addDays(today, index));
@@ -169,6 +175,11 @@ export default function SalesVisitBoard({ shared, onChoose, readOnly = false, he
           <p className="sales-board-kicker">AREA SALES BAM</p>
           <Heading id="sales-board-title">Jadwal Kunjungan</Heading>
           <p>Pilih hari, lalu isi keranjang toko untuk tanggal pengiriman itu.</p>
+          {!readOnly && onRegister && (
+            <button type="button" className="sales-board-register" onClick={onRegister}>
+              <span aria-hidden="true">+</span> Daftar toko
+            </button>
+          )}
         </div>
         {visitDate && (
           <div className="sales-board-progress">

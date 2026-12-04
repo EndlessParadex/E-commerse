@@ -33,10 +33,33 @@
   font-size: clamp(1.4rem, 3vw, 2rem);
   line-height: 1.15;
 }
-.sales-board-intro p:last-child {
+.sales-board-intro p:not(.sales-board-kicker) {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 0.875rem;
+}
+.sales-board-register {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-link);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-link);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.sales-board-register:hover {
+  background: var(--color-surface-hover);
+}
+.sales-board-register:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .sales-board-progress {
   align-self: start;
@@ -393,7 +416,7 @@
   .sales-board {
     border-radius: 16px;
   }
-  .sales-board-intro p:last-child {
+  .sales-board-intro p:not(.sales-board-kicker) {
     display: none;
   }
   .sales-board-progress {

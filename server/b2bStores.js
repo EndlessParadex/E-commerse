@@ -43,6 +43,8 @@ const pageFilter = (params) => {
   if (date && !isIsoDate(date)) fail('Tanggal kunjungan tidak valid.');
   return { query, page, pageSize: 25, date };
 };
+export const PHONE_REGISTERED =
+  'Nomor ini sudah terdaftar di BAM. Minta Owner menautkan akun tersebut ke toko lewat Admin → Toko & Sales.';
 const isIsoDate = (date) =>
   /^20\d{2}-\d{2}-\d{2}$/.test(date) &&
   Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
@@ -571,6 +573,17 @@ export class B2BStoreRepository {
     const phone = phoneNumber(account.phone);
     const address = required(account.address, 'Alamat toko', 10, 500);
     return this.transaction(() => {
+      // One person, one account: refuse a number already used to log in, kept as another
+      // account's WhatsApp contact (older email accounts), or set on an existing store.
+      // The message never names that account or store; the Owner links them instead.
+      const taken = this.db
+        .prepare(
+          `SELECT 1 FROM phone_login_numbers WHERE phone=?
+          UNION ALL SELECT 1 FROM user_contact_phones WHERE phone=?
+          UNION ALL SELECT 1 FROM b2b_stores WHERE phone=? AND active=1 LIMIT 1`,
+        )
+        .get(phone, phone, phone);
+      if (taken) fail(PHONE_REGISTERED, 409, 'phone_registered');
       const userId = randomUUID();
       const now = this.now();
       this.db

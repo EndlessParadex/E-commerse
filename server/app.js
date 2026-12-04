@@ -30,7 +30,7 @@ import { EmailSettingsRepository, isStoreOwner } from './emailSettings.js';
 import { IdentityRepository } from './identity.js';
 import { accountIsActive, accountIsApproved } from './accountAccess.js';
 import { AccountRepository } from './accounts.js';
-import { B2BStoreRepository } from './b2bStores.js';
+import { B2BStoreRepository, PHONE_REGISTERED } from './b2bStores.js';
 import { SharedCartRepository } from './sharedCarts.js';
 import { b2bCutoffFromEnv } from './b2bCutoff.js';
 import { B2BFinalizationRepository } from './b2bFinalization.js';
@@ -788,29 +788,37 @@ export function createApp({
             fields.errors.storeName = 'Nama toko harus berisi 2–100 karakter.';
           if (Object.keys(fields.errors).length)
             return sendError(res, 422, 'validation_error', fields.errors);
-          if (!limiter.take('register', ip, 'sales-store:' + actor.id))
-            return sendError(res, 429, 'rate_limited', {
-              form: 'Terlalu banyak pendaftaran toko. Coba lagi nanti.',
+          if (!limiter.take('salesStore', ip, 'sales-store:' + actor.id))
+            return sendError(res, 429, 'too_many_stores', {
+              form: 'Terlalu banyak pendaftaran toko dalam satu jam. Coba lagi nanti.',
             });
           const passwordHash = await passwordQueue.run(ip, () => hashPassword(fields.password));
-          const store = b2bStores.registerBySales(
-            actor,
-            { storeName },
-            {
-              name: fields.name,
-              phone: fields.phone,
-              address: fields.address,
-              street: fields.street,
-              villageCode: fields.villageCode,
-              passwordHash,
-              claimPhone: (userId, phone) => {
-                phoneDirectory.claim(userId, phone);
-                db.prepare(
-                  'INSERT INTO user_contact_phones(user_id,phone,revision) VALUES(?,?,?)',
-                ).run(userId, phone, randomUUID());
+          let store;
+          try {
+            store = b2bStores.registerBySales(
+              actor,
+              { storeName },
+              {
+                name: fields.name,
+                phone: fields.phone,
+                address: fields.address,
+                street: fields.street,
+                villageCode: fields.villageCode,
+                passwordHash,
+                claimPhone: (userId, phone) => {
+                  phoneDirectory.claim(userId, phone);
+                  db.prepare(
+                    'INSERT INTO user_contact_phones(user_id,phone,revision) VALUES(?,?,?)',
+                  ).run(userId, phone, randomUUID());
+                },
               },
-            },
-          );
+            );
+          } catch (error) {
+            // A number already in use is answered at the phone field, with what to do next.
+            if (['phone_registered', 'phone_unavailable'].includes(error?.code))
+              return sendError(res, 409, 'phone_registered', { phone: PHONE_REGISTERED });
+            throw error;
+          }
           return json(res, 201, { store });
         }
         if (req.method === 'GET' && path === '/api/b2b/visit-summary')

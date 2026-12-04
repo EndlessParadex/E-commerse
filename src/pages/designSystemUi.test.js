@@ -22,10 +22,10 @@ test('admin does not force a light theme or override user accent', () => {
   assert.match(admin, /background: var\(--color-action\)/);
 });
 
-test('catalog sort uses a shared themed popover', () => {
+test('catalog category choice uses a shared themed popover', () => {
   const home = read('./Home.jsx');
   const dropdown = read('../components/shop/CatalogSearchDropdown.css');
-  assert.match(home, /label="Urutkan"/);
+  assert.match(home, /label="Kategori"/);
   assert.match(home, /searchable=\{false\}/);
   assert.match(dropdown, /var\(--bam-ui-shadow-popover\)/);
   assert.match(dropdown, /aria-pressed='true'/);

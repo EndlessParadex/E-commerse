@@ -161,9 +161,6 @@
   --promo-stage-height: 240px;
 }
 
-.home-landing > .bam-store-benefits {
-  margin-top: 16px;
-}
 @media (max-width: 960px) {
   .home-feature-rail .bam-promo {
     min-height: 0;
@@ -179,16 +176,10 @@
   .home-feature-rail .bam-promo-copy .bam-promo-title {
     font-size: clamp(1.45rem, 6vw, 1.9rem);
   }
-  .home-landing > .bam-store-benefits {
-    margin-top: 12px;
-  }
   /* Phones: the hero is a headline and one action; product picks and discounts follow below,
      so categories are reached after one short scroll instead of three screens. */
   .home-feature-rail .bam-promo-products,
   .home-feature-rail .bam-vertical-promos {
-    display: none;
-  }
-  .home-landing > .bam-store-benefits small {
     display: none;
   }
 }

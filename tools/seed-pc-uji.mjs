@@ -135,6 +135,15 @@ export async function seedPcUji({
   const rand = random(seed);
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const between = (min, max) => min + Math.floor(rand() * (max - min + 1));
+  // Fisher–Yates: unlike sort(() => random), the result does not depend on the Node version.
+  const shuffled = (list) => {
+    const copy = [...list];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
   const today = wibToday(now);
 
   mkdirSync(dirname(filename), { recursive: true });
@@ -249,7 +258,7 @@ export async function seedPcUji({
       made++;
       const brand = pick(brands);
       const groupId = 'uji-' + String(made).padStart(3, '0');
-      const sizes = [...parts.sizes].sort(() => rand() - 0.5).slice(0, between(1, 3));
+      const sizes = shuffled(parts.sizes).slice(0, between(1, 3));
       const variants = sizes.map(([sizeValue, sizeUnit], i) => {
         const pack = i === 0 ? PACKAGING[0] : pick(PACKAGING);
         const unit = Math.round((between(2, 60) * 500) / 500) * 500;
@@ -262,7 +271,10 @@ export async function seedPcUji({
           ...pack,
           packsPerBox: '',
           price: String(price),
-          oldPrice: discounted ? String(Math.round((price * 1.2) / 500) * 500) : '',
+          // The catalog only accepts a struck-through price above the selling price.
+          oldPrice: discounted
+            ? String(Math.max(price + 500, Math.ceil((price * 1.2) / 500) * 500))
+            : '',
         };
       });
       edits.push({

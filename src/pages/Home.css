@@ -424,7 +424,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .category-layout {
-    grid-template-columns: 190px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
 }

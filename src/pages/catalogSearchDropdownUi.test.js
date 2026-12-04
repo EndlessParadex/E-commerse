@@ -173,11 +173,13 @@ test('katalog: kategori dan merek dapat dicari, dipilih dan dioperasikan dengan 
     assert.match(css, /@media \(max-width: 520px\)/);
     assert.match(css, /prefers-reduced-motion/);
     const home = await readFile(new URL('./Home.jsx', import.meta.url), 'utf8');
-    assert.equal((home.match(/<CatalogSearchDropdown/g) || []).length, 5);
+    // The catalog keeps one dropdown, Kategori; filters panel and sorting were removed.
+    assert.equal((home.match(/<CatalogSearchDropdown/g) || []).length, 1);
     assert.ok(!home.includes('<select'), 'catalog uses one consistent dropdown style');
-    for (const label of ['Kategori', 'Subkategori', 'PT pemasok', 'Merek', 'Urutkan'])
-      assert.ok(home.includes('label="' + label + '"'));
-    assert.ok(home.includes('onChange={(sort) => setFilter({ sort })}'));
+    assert.ok(home.includes('label="Kategori"'));
+    for (const label of ['Subkategori', 'PT pemasok', 'Merek', 'Urutkan'])
+      assert.ok(!home.includes('label="' + label + '"'), label + ' is gone');
+    assert.ok(!home.includes('setFilter({ sort })'));
     const themes = await readFile(new URL('../styles/themes.css', import.meta.url), 'utf8');
     assert.match(themes, /@supports \(appearance: base-select\)/);
     assert.match(themes, /::picker\(select\)/);
@@ -192,7 +194,7 @@ test('katalog: kategori dan merek dapat dicari, dipilih dan dioperasikan dengan 
       home,
       /onChange=\{\(categoryId\) => setFilter\(\{ categoryId, subcategoryId: '' \}\)\}/,
     );
-    assert.match(home, /onChange=\{\(brandId\) => setFilter\(\{ brandId \}\)\}/);
+    assert.doesNotMatch(home, /setFilter\(\{ brandId \}\)/, 'brand filter left the catalog');
   } finally {
     await act(async () => root.unmount());
     await server.close();

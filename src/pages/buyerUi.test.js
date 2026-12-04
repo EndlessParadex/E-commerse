@@ -115,14 +115,19 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
     assert.equal(container.querySelector('.product-back-link').getAttribute('href'), '#' + start);
     await click(container.querySelector('.product-back-link'));
     assert.equal(dom.location.hash, '#' + start);
-    // Sort is now a theme-aware custom dropdown rather than a native <select>.
+    // Owner's request: no filter panel and no price sorting, only a category choice.
+    assert.equal(container.querySelector('.category-filter'), null);
     assert.equal(
       container.querySelector(
         '.catalog-toolbar .catalog-search-trigger .catalog-search-current-name',
       )?.textContent,
-      'Harga terendah',
+      'Snack & Makanan',
+      'the toolbar dropdown is Kategori, showing the chosen category',
     );
-    assert.equal(container.querySelectorAll('.catalog-filter-chips a').length, 4);
+    assert.doesNotMatch(container.textContent, /Harga terendah|Harga tertinggi|Filter & Urutkan/);
+    // Category and subcategory are visible in the dropdown and pills; chips only show the
+    // supplier and brand filters, which have no other control on this page.
+    assert.equal(container.querySelectorAll('.catalog-filter-chips a').length, 2);
     await click(container.querySelector('.product-image'));
     await click(container.querySelector('input[name="product-size"][value="snack-pedas-23g"]'));
     await click(button('Beli sekarang'));

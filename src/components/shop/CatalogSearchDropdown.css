@@ -267,8 +267,9 @@
 .category-page .catalog-toolbar .catalog-search-dropdown.is-compact .catalog-search-option {
   min-height: 48px;
 }
+/* Name, then the product count on its own line (block ran them together: "Snack8 produk"). */
 .category-page .catalog-toolbar .catalog-search-dropdown.is-compact .catalog-search-option-content {
-  display: block;
+  display: grid;
 }
 .category-page .catalog-toolbar .catalog-search-dropdown.is-compact .catalog-search-option-icon {
   flex-basis: 30px;

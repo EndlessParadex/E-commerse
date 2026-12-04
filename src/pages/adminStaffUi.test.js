@@ -54,13 +54,22 @@ test('staf katalog: menu Admin tanpa halaman data pelanggan', async () => {
       container.querySelector('.admin-staff-closed h2').textContent,
       'Halaman ini khusus Admin',
     );
-    for (const hidden of ['Pesanan', 'Piutang', 'Daftar antar', 'Toko & Sales', 'Persetujuan akun'])
+    for (const hidden of [
+      'Pesanan',
+      'Piutang',
+      'Daftar antar',
+      'Stok',
+      'Banner beranda',
+      'Promo beli gratis',
+      'Toko & Sales',
+      'Persetujuan akun',
+    ])
       assert.equal(
         menu().some((label) => label.startsWith(hidden)),
         false,
         hidden,
       );
-    for (const shown of ['Daftar produk', 'Stok', 'Banner beranda', 'Promo beli gratis'])
+    for (const shown of ['Daftar produk', 'PT pemasok', 'Merek', 'Kategori'])
       assert.equal(
         menu().some((label) => label.startsWith(shown)),
         true,
@@ -71,7 +80,24 @@ test('staf katalog: menu Admin tanpa halaman data pelanggan', async () => {
     assert.ok(container.querySelector('.admin-staff-closed'), 'dashboard closed too');
 
     await render(staff, 'banners');
-    assert.ok(!container.querySelector('.admin-staff-closed'));
+    assert.ok(container.querySelector('.admin-staff-closed'), 'banners closed');
+    assert.equal(
+      container.querySelector('.admin-staff-closed a').getAttribute('href'),
+      '#/admin/produk',
+    );
+
+    // Receivables staff: Piutang only.
+    const collector = { id: 'u2', role: 'user', adminAccess: 'receivables', name: 'Penagih' };
+    await render(collector, 'products');
+    assert.ok(container.querySelector('.admin-staff-closed'), 'products closed');
+    assert.equal(container.querySelector('.admin-staff-closed a').textContent, 'Buka Piutang');
+    assert.deepEqual(
+      menu()
+        .filter((label) => label !== 'Lihat toko')
+        .map((label) => label.replace(/\d+$/, '')),
+      ['Piutang'],
+    );
+    assert.match(container.querySelector('.admin-access-role').textContent, /Staf piutang/);
 
     // A full Admin keeps every page.
     await render({ id: 'a1', role: 'admin', adminAccess: 'full', name: 'Admin' }, 'orders');

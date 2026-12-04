@@ -10,6 +10,18 @@ import ContactStatus from '../components/account/ContactStatus';
 import { normalizeWhatsApp } from '../state/whatsappModel.js';
 
 const roles = { owner: 'Pemilik toko', admin: 'Admin', user: 'Pembeli' };
+// Admin staff access for a buyer account: one part of Admin, or none.
+const STAFF_ACCESS_OPTIONS = {
+  '': 'Tidak ada',
+  catalog: 'Staf katalog (Daftar produk)',
+  receivables: 'Staf piutang (Piutang)',
+};
+const STAFF_SUMMARY = {
+  catalog: { label: 'Staf katalog', note: 'Hanya Daftar produk' },
+  receivables: { label: 'Staf piutang', note: 'Hanya Piutang: lihat dan catat pembayaran' },
+};
+const staffOf = (account) =>
+  STAFF_SUMMARY[account.staffAccess || (account.catalogStaff ? 'catalog' : '')];
 const actions = {
   disable: 'Nonaktifkan akun',
   reactivate: 'Aktifkan kembali',
@@ -37,7 +49,7 @@ export default function AdminAccountsPage() {
     [currentPassword, setCurrentPassword] = useState(''),
     [confirmEmail, setConfirmEmail] = useState(''),
     [customerRole, setCustomerRole] = useState(''),
-    [catalogStaff, setCatalogStaff] = useState(false),
+    [staffAccess, setStaffAccess] = useState(''),
     [actionError, setActionError] = useState(''),
     [busy, setBusy] = useState(false);
   const pending = useRef(false),
@@ -93,7 +105,7 @@ export default function AdminAccountsPage() {
     setTarget({ account, action });
     setReason(action === 'customer-access' ? 'Mengatur akses tim.' : '');
     setCustomerRole(account.customerRole || '');
-    setCatalogStaff(account.catalogStaff === true);
+    setStaffAccess(account.staffAccess || (account.catalogStaff ? 'catalog' : ''));
     setConfirmEmail('');
     setCurrentPassword('');
     setActionError('');
@@ -140,7 +152,7 @@ export default function AdminAccountsPage() {
           currentPassword,
           confirmEmail,
           ...(target.action === 'customer-access'
-            ? { customerRole, ...(target.account.role === 'user' ? { catalogStaff } : {}) }
+            ? { customerRole, ...(target.account.role === 'user' ? { staffAccess } : {}) }
             : {}),
         },
       );
@@ -385,18 +397,18 @@ export default function AdminAccountsPage() {
                         <strong>
                           {account.role === 'owner'
                             ? roles.owner
-                            : account.catalogStaff
-                              ? 'Staf katalog'
+                            : staffOf(account)
+                              ? staffOf(account).label
                               : customerRoles[account.customerRole] && account.customerRole
                                 ? customerRoles[account.customerRole]
                                 : roles[account.role] || account.role}
                         </strong>
-                        {(account.customerRole || account.catalogStaff) && (
+                        {(account.customerRole || staffOf(account)) && (
                           <span className="accounts-secondary">
                             {account.role === 'admin'
                               ? 'Admin + melihat daftar pembeli'
-                              : account.catalogStaff
-                                ? 'Ubah Daftar produk, Admin lain hanya dilihat' +
+                              : staffOf(account)
+                                ? staffOf(account).note +
                                   (account.customerRole
                                     ? ' · ' + customerRoles[account.customerRole]
                                     : '')
@@ -553,7 +565,7 @@ export default function AdminAccountsPage() {
           </p>
           <p>
             {target.action === 'customer-access'
-              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Staf katalog juga bisa membuka Admin. Mereka menggunakan akun dan kata sandinya sendiri dan tidak bisa mengubah atau menghapus akun.'
+              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Staf katalog dan staf piutang bisa membuka satu bagian Admin. Mereka menggunakan akun dan kata sandinya sendiri dan tidak bisa mengubah atau menghapus akun.'
               : target.action === 'reset-password'
                 ? 'Kata sandi akun diganti dengan kata sandi acak yang ditampilkan sekali setelah ini. Semua sesi lama akun diakhiri. Pakai hanya jika pemilik akun meminta dan identitasnya sudah Anda pastikan.'
                 : target.action === 'delete'
@@ -593,25 +605,34 @@ export default function AdminAccountsPage() {
                 </p>
                 {target.account.role === 'user' && (
                   <>
-                    <label className="accounts-check" htmlFor="account-catalog-staff">
-                      <input
-                        id="account-catalog-staff"
-                        type="checkbox"
-                        checked={catalogStaff}
-                        onChange={(event) => setCatalogStaff(event.target.checked)}
-                        disabled={
-                          busy ||
-                          (!target.account.catalogStaff &&
-                            (!target.account.active || !target.account.contactVerified))
-                        }
-                        aria-describedby="account-catalog-help"
-                      />
-                      <span>Staf katalog: boleh membuka Admin</span>
-                    </label>
-                    <p id="account-catalog-help" className="accounts-secondary">
-                      Bisa menambah, mengubah, dan menghapus produk di Daftar produk. Halaman Admin
-                      lain hanya bisa dilihat, termasuk pesanan, piutang, dan data akun. PT pemasok,
-                      merek, dan kategori tetap hanya bisa diubah Admin.
+                    <label htmlFor="account-staff-access">Akses Admin</label>
+                    <select
+                      id="account-staff-access"
+                      value={staffAccess}
+                      onChange={(event) => setStaffAccess(event.target.value)}
+                      disabled={busy}
+                      aria-describedby="account-staff-help"
+                    >
+                      {Object.entries(STAFF_ACCESS_OPTIONS).map(([value, label]) => (
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={
+                            Boolean(value) &&
+                            value !== target.account.staffAccess &&
+                            (!target.account.active || !target.account.contactVerified)
+                          }
+                        >
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <p id="account-staff-help" className="accounts-secondary">
+                      {staffAccess === 'catalog'
+                        ? 'Hanya Daftar produk: menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya dilihat. Pesanan, piutang, dan data pelanggan tertutup.'
+                        : staffAccess === 'receivables'
+                          ? 'Hanya Piutang: melihat utang toko dan mencatat pembayaran. Jatuh tempo tetap diatur Pemilik. Pesanan, katalog, dan data akun tertutup.'
+                          : 'Akun tidak bisa membuka Admin.'}
                     </p>
                   </>
                 )}

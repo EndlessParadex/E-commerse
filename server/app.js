@@ -35,7 +35,7 @@ import { SharedCartRepository } from './sharedCarts.js';
 import { b2bCutoffFromEnv } from './b2bCutoff.js';
 import { B2BFinalizationRepository } from './b2bFinalization.js';
 import { customerAccess } from './customerAccess.js';
-import { isCatalogStaff, staffActor } from './catalogStaff.js';
+import { staffAccessOf, staffActor } from './catalogStaff.js';
 import { PhoneVerificationRepository } from './phoneVerification.js';
 import { PhoneLoginDirectory } from './phoneLoginDirectory.js';
 import { normalizeWhatsApp } from '../src/state/whatsappModel.js';
@@ -395,7 +395,7 @@ export function createApp({
         ?.verified_at ?? null,
     isOwner: isStoreOwner(db, user),
     ...customerAccess(db, user),
-    adminAccess: user.role === 'admin' ? 'full' : isCatalogStaff(db, user) ? 'catalog' : '',
+    adminAccess: user.role === 'admin' ? 'full' : staffAccessOf(db, user),
   });
   const workflow = new WorkflowRepository(db, catalog, company, now, reservationPolicy, messages);
   installCommerce(workflow, identity, messages, { codOnly: !legacyCommerceFixture });
@@ -435,7 +435,7 @@ export function createApp({
         .get(digest(value), Date.now()) || null
     );
   };
-  // Catalog staff run Admin reads and catalog saves as Admin; see server/catalogStaff.js.
+  // Admin staff run their own part of Admin as an Admin; see server/catalogStaff.js.
   const currentUser = (req) =>
     staffActor(db, sessionUser(req), req, new URL(req.url, 'http://bam.local').pathname);
   const sessionHeaders = (userId) => {

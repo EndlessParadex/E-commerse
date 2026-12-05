@@ -242,11 +242,11 @@ export default function AccountPage({ section = null }) {
           <header className="account-mobile-page-header">
             <a
               href={section ? '#/akun' : '#/'}
-              aria-label={section ? 'Kembali ke Akun Saya' : 'Kembali ke beranda'}
+              aria-label={section ? 'Kembali ke Akun saya' : 'Kembali ke beranda'}
             >
               <span aria-hidden="true">←</span>
             </a>
-            <h1>{activeMenu?.label || 'Akun Saya'}</h1>
+            <h1>{activeMenu?.label || 'Akun saya'}</h1>
           </header>
           <header className="account-page-heading">
             <span className="section-eyebrow">Ruang pribadi Anda</span>

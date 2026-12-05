@@ -307,12 +307,12 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
               {promos.length ? 'PENAWARAN UNTUK TOKO' : 'KATALOG UNTUK TOKO'}
             </span>
             <h2 id="bam-buyer-promo-title">
-              {promos.length ? 'Harga khusus untuk tokomu' : 'Temukan kebutuhan tokomu'}
+              {promos.length ? 'Harga khusus untuk toko Anda' : 'Temukan kebutuhan toko Anda'}
             </h2>
             <p>
               {promos.length
                 ? 'Beberapa produk sedang memakai harga khusus di katalog pemasok BAM.'
-                : 'Pilih produk, ukuran, dan kemasan yang dibutuhkan tokomu dari katalog pemasok BAM.'}
+                : 'Pilih produk, ukuran, dan kemasan yang dibutuhkan toko Anda dari katalog pemasok BAM.'}
             </p>
             <a href="#/cari?q=">
               Lihat katalog <StoreIcon name="arrow" size={19} />
@@ -362,7 +362,7 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
                 Pesanan toko <StoreIcon name="arrow" size={16} />
               </a>
             </header>
-            <p className="bam-buyer-section-note">Barang yang paling sering dipesan toko kamu.</p>
+            <p className="bam-buyer-section-note">Barang yang paling sering dipesan toko Anda.</p>
             <div className="bam-buyer-product-grid">
               {buyAgain.map((entry) => (
                 <StoreProductCard key={entry.product.groupId || entry.product.id} entry={entry} />
@@ -378,8 +378,8 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
           <header className="bam-buyer-section-heading">
             <h2 id="bam-buyer-recommendations-title">
               {picks?.basis === 'history'
-                ? 'Mungkin cocok untuk toko kamu'
-                : 'Rekomendasi untuk toko kamu'}
+                ? 'Mungkin cocok untuk toko Anda'
+                : 'Rekomendasi untuk toko Anda'}
             </h2>
             <a href="#/cari?q=">
               Lihat semua <StoreIcon name="arrow" size={16} />

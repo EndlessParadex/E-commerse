@@ -6,7 +6,7 @@ const copy = {
   snack: {
     title: 'Stok camilan,\ntoko makin lengkap.',
     description:
-      'Lengkapi rak tokomu dengan pilihan camilan, ukuran, dan kemasan dari katalog BAM.',
+      'Lengkapi rak toko Anda dengan pilihan camilan, ukuran, dan kemasan dari katalog BAM.',
   },
   beauty: {
     title: 'Produk perawatan\nuntuk kebutuhan toko.',

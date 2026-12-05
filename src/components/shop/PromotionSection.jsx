@@ -56,7 +56,7 @@ export default function PromotionSection() {
     <section className="bam-promotions" aria-labelledby="bam-promotions-title">
       <header className="bam-promotions-heading">
         <div>
-          <span className="section-eyebrow">Pilihan hemat untukmu</span>
+          <span className="section-eyebrow">Pilihan hemat untuk Anda</span>
           <h2 id="bam-promotions-title">Promo pilihan {companyProfile.shortName}</h2>
         </div>
         <span className="bam-promotions-count">{promos.length} produk promo</span>

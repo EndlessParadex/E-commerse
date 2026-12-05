@@ -44,12 +44,12 @@ export default function FeaturedProducts({ personal = false } = {}) {
         <div>
           <span className="section-eyebrow">Langsung dari katalog BAM</span>
           <h2 id="store-featured-title">
-            {personal ? 'Produk pilihan untukmu' : 'Produk untuk kebutuhan tokomu'}
+            {personal ? 'Produk pilihan untuk Anda' : 'Produk untuk kebutuhan toko Anda'}
           </h2>
           <p className="store-featured-caption">
             {personal
-              ? 'Temukan produk untuk kebutuhan harianmu dari katalog BAM.'
-              : 'Pilih produk dan kemasan yang sesuai kebutuhan belanjamu.'}
+              ? 'Temukan produk untuk kebutuhan harian Anda dari katalog BAM.'
+              : 'Pilih produk dan kemasan yang sesuai kebutuhan belanja Anda.'}
           </p>
         </div>
         <a className="view-all-link" href="#/cari?q=">

@@ -325,7 +325,7 @@ test('katalog: kerangka kartu hanya saat memuat, kegagalan memberi tombol coba l
     assert.ok(container.querySelector('.store-featured-products'));
     assert.match(
       container.querySelector('#store-featured-title').textContent,
-      /Produk pilihan untukmu/,
+      /Produk pilihan untuk Anda/,
     );
     const sections = [...container.querySelector('.home-container').children];
     const featureRail = container.querySelector('.home-feature-rail');

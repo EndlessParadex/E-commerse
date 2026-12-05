@@ -301,7 +301,7 @@ export default function AuthPage({ mode }) {
           {!registrationSent && !isRegister && (
             <p className="auth-preview-note">
               {isRegister
-                ? 'Nama penerima dan alamat digunakan untuk checkout. Label alamat (misalnya Rumah atau Toko) dapat diatur di Akun Saya → Alamat.'
+                ? 'Nama penerima dan alamat digunakan untuk checkout. Label alamat (misalnya Rumah atau Toko) dapat diatur di Akun saya → Alamat.'
                 : 'Masuk untuk menggunakan alamat akun pada “Kirim ke” dan checkout.'}
             </p>
           )}

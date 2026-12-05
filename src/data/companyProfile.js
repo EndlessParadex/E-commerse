@@ -14,6 +14,8 @@ export const demoCompanyProfile = Object.freeze({
   bankHolder: '',
   bankInstructions: '',
   deliveryDrivers: '',
+  openingHours: '',
+  deliveryArea: '',
   codEnabled: true,
   newHome: false,
 });
@@ -33,6 +35,8 @@ export const emptyCompanyProfile = Object.freeze({
   bankHolder: '',
   bankInstructions: '',
   deliveryDrivers: '',
+  openingHours: '',
+  deliveryArea: '',
   codEnabled: true,
   newHome: false,
 });
@@ -49,6 +53,8 @@ export const companyFields = [
   'bankHolder',
   'bankInstructions',
   'deliveryDrivers',
+  'openingHours',
+  'deliveryArea',
 ];
 // Each line of the company setting is one driver offered when recording a shipment.
 export const driverNames = (profile) => [
@@ -74,9 +80,14 @@ export function companyProfileErrors(value) {
     bankHolder: [0, 100],
     bankInstructions: [0, 500],
     deliveryDrivers: [0, 500],
+    openingHours: [0, 100],
+    deliveryArea: [0, 150],
   };
   for (const field of companyFields) {
-    const optional = field.startsWith('bank') || field === 'deliveryDrivers';
+    // Fields added later are optional, so older saved settings stay valid.
+    const optional =
+      field.startsWith('bank') ||
+      ['deliveryDrivers', 'openingHours', 'deliveryArea'].includes(field);
     const entry = value?.[field] ?? (optional ? '' : undefined);
     const [min, max] = limits[field];
     if (typeof entry !== 'string' || entry.trim().length < min || entry.length > max)

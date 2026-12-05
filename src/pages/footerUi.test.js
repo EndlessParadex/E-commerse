@@ -304,3 +304,92 @@ test('footer: profil Bryan memuat avatar tanpa portofolio, tutup/Escape/backdrop
     delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   }
 });
+
+test('footer baru mengikuti saklar beranda baru: WhatsApp, jam, wilayah antar', async () => {
+  const server = await createServer({
+    configFile: false,
+    resolve: { preserveSymlinks: true },
+    oxc: { jsx: { runtime: 'automatic' } },
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    appType: 'custom',
+    ssr: { external: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'] },
+  });
+  const { default: Footer } = await server.ssrLoadModule('/src/components/layout/StoreFooter.jsx');
+  const { applyCompany } = await server.ssrLoadModule('/src/data/companyStore.js');
+  const dom = new Window({ url: 'http://localhost/#/' });
+  globalThis.window = dom;
+  globalThis.document = dom.document;
+  globalThis.HTMLElement = dom.HTMLElement;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { createRoot } = await import('react-dom/client');
+  const container = dom.document.createElement('div');
+  dom.document.body.append(container);
+  const root = createRoot(container);
+  const profile = {
+    shortName: 'BAM',
+    legalName: 'CV. Belitung Artha Mandiri',
+    description: 'Distributor grosir kebutuhan toko di Belitung. Kalimat kedua tidak tampil.',
+    address: 'Jl. Contoh 1, Tanjung Pandan',
+    email: 'toko@contoh.id',
+    phone: '0812-3456-7890',
+    logo: '',
+    openingHours: 'Senin–Sabtu, 08.00–17.00',
+    deliveryArea: 'Tanjung Pandan dan sekitarnya',
+    codEnabled: true,
+  };
+  const company = (newHome, revision) =>
+    applyCompany({
+      version: 1,
+      instanceId: '16bf6754-833c-41e7-8114-4e5b75bf0005',
+      mode: 'demo',
+      revision,
+      profile: { ...profile, newHome },
+    });
+  try {
+    company(false, 1);
+    await act(async () => root.render(createElement(Footer)));
+    assert.equal(container.querySelector('.store-footer-help'), null, 'switch off: old footer');
+    assert.equal(container.querySelectorAll('.store-footer-inner nav').length, 2);
+
+    await act(async () => company(true, 2));
+    const whatsapp = container.querySelector('.store-footer-help a');
+    assert.equal(whatsapp.getAttribute('href'), 'https://wa.me/6281234567890');
+    assert.match(whatsapp.textContent, /Chat WhatsApp/);
+    const reach = container.querySelector('.store-footer-reach').textContent;
+    assert.match(reach, /Senin–Sabtu, 08\.00–17\.00/);
+    assert.match(reach, /Antar: Tanjung Pandan dan sekitarnya/);
+    assert.match(reach, /toko@contoh\.id/);
+    assert.equal(
+      container.querySelector('.store-footer-identity p').textContent,
+      'Distributor grosir kebutuhan toko di Belitung.',
+    );
+    assert.equal(
+      container.querySelector('.store-footer-badge').textContent,
+      'Bayar di tempat (COD)',
+    );
+    assert.ok(container.querySelector('a[href="#/cari?q=&promo=1"]'));
+    assert.ok(container.querySelector('button[aria-label="Lihat profil Bryan"]'), 'credit kept');
+
+    // Empty optional fields leave no empty lines.
+    await act(async () =>
+      applyCompany({
+        version: 1,
+        instanceId: '16bf6754-833c-41e7-8114-4e5b75bf0005',
+        mode: 'demo',
+        revision: 3,
+        profile: { ...profile, newHome: true, openingHours: '', deliveryArea: '', phone: '' },
+      }),
+    );
+    assert.equal(container.querySelector('.store-footer-help'), null, 'no phone: no WhatsApp band');
+    assert.equal(container.querySelectorAll('.store-footer-line').length, 2);
+  } finally {
+    await act(async () => root.unmount());
+    await server.close();
+    dom.happyDOM.abort();
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.HTMLElement;
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+  }
+});

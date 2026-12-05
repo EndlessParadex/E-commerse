@@ -26,59 +26,11 @@ import './NewHome.css';
  * The home switched on in Pengaturan perusahaan ("Gunakan beranda baru"). A signed-in buyer
  * opens on a shopping list of what they usually order, with − / + that write straight to the
  * active cart (the store cart for store buyers). A guest gets who the shop is, how ordering
- * works and how to reach it. Switching the setting off brings the classic home back unchanged.
+ * works; the footer carries the contact details. Switching the setting off brings the classic home back unchanged.
  */
 export default function NewHome() {
   const user = useContext(DeliveryContext)?.user;
   return user ? <ShoppingListHome user={user} /> : <GuestHome />;
-}
-
-const whatsappHref = (phone) => {
-  const digits = String(phone || '').replace(/\D/g, '');
-  if (digits.length < 8) return '';
-  return 'https://wa.me/' + (digits.startsWith('0') ? '62' + digits.slice(1) : digits);
-};
-
-function ContactBlock({ profile }) {
-  const wa = whatsappHref(profile.phone);
-  return (
-    <section className="nh-about" aria-labelledby="nh-about-title">
-      <div className="nh-about-copy">
-        <h2 id="nh-about-title">Tentang {profile.shortName}</h2>
-        <p>
-          <strong>{profile.legalName}</strong>
-          {profile.description ? ' — ' + profile.description : ''}
-        </p>
-      </div>
-      <address className="nh-contact">
-        <h3>Hubungi kami</h3>
-        {profile.address && (
-          <p>
-            <span>Alamat</span>
-            {profile.address}
-          </p>
-        )}
-        {profile.phone && (
-          <p>
-            <span>WhatsApp / telepon</span>
-            {wa ? (
-              <a href={wa} target="_blank" rel="noopener noreferrer">
-                {profile.phone}
-              </a>
-            ) : (
-              profile.phone
-            )}
-          </p>
-        )}
-        {profile.email && (
-          <p>
-            <span>Email</span>
-            <a href={'mailto:' + profile.email}>{profile.email}</a>
-          </p>
-        )}
-      </address>
-    </section>
-  );
 }
 
 function GuestHome() {
@@ -138,7 +90,6 @@ function GuestHome() {
       </section>
       <CategoryShortcuts compact />
       <FeaturedProducts />
-      <ContactBlock profile={profile} />
     </div>
   );
 }
@@ -395,7 +346,6 @@ function ShoppingListHome({ user }) {
       ) : (
         <FeaturedProducts />
       )}
-      <ContactBlock profile={profile} />
     </div>
   );
 }

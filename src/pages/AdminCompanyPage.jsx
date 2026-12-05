@@ -308,6 +308,12 @@ export default function AdminCompanyPage() {
                     {field('address', 'Alamat perusahaan', 500, true)}
                     {field('email', 'Email layanan pelanggan', 254)}
                     {field('phone', 'Nomor telepon', 30)}
+                    {field('openingHours', 'Jam operasional (mis. Senin–Sabtu, 08.00–17.00)', 100)}
+                    {field(
+                      'deliveryArea',
+                      'Wilayah antar (mis. Tanjung Pandan dan sekitarnya)',
+                      150,
+                    )}
                   </div>
                 </section>
               </div>

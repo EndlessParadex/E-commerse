@@ -21,7 +21,7 @@ export default function VerticalPromoPanel({ storefront = false, personal = fals
         <div>
           <span className="bam-vertical-promos-kicker">
             {personal && discountedCount
-              ? 'Harga khusus untuk belanjamu'
+              ? 'Harga khusus untuk belanja Anda'
               : discountedCount
                 ? 'Harga khusus di katalog'
                 : 'Pilihan dari katalog BAM'}

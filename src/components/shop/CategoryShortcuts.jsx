@@ -24,7 +24,7 @@ export default function CategoryShortcuts({
     >
       <header className="section-heading">
         <div>
-          <span className="section-eyebrow">Mulai dari kebutuhanmu</span>
+          <span className="section-eyebrow">Mulai dari kebutuhan Anda</span>
           <h2 id="home-categories-title">Mau belanja apa?</h2>
         </div>
         <a className="view-all-link" href={directory ? searchHref('') : '#/kategori'}>

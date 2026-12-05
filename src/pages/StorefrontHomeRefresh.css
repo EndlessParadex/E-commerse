@@ -218,7 +218,7 @@
     radial-gradient(circle at 25% 105%, var(--panel-orb-b), transparent 34%),
     radial-gradient(circle at 60% 40%, var(--panel-orb-c), transparent 24%), var(--panel-surface);
 }
-/* "Produk pilihan untukmu" becomes a panel too, so the orbs have room to show. */
+/* "Produk pilihan untuk Anda" becomes a panel too, so the orbs have room to show. */
 .home-landing .store-featured-products,
 .home-landing--personal .store-featured-products {
   margin-top: 18px;

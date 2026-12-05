@@ -71,7 +71,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
     return (
       <div className="shop-page">
         <h1>Produk tidak ditemukan</h1>
-        <p>Produk yang kamu cari tidak tersedia.</p>
+        <p>Produk yang Anda cari tidak tersedia.</p>
         <a className="shop-primary" href="#/">
           Kembali ke katalog
         </a>

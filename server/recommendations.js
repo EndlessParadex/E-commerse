@@ -35,12 +35,18 @@ export function recommendations({ db, workflow, catalog, company }, user, limit 
     )
     .all(...scope.params, ...CLOSED);
   const bought = new Map();
+  // The size last ordered per group (rows are newest first), so "Beli lagi" can offer that SKU.
+  const lastVariant = new Map();
   for (const row of rows) {
     let items = [];
     try {
       items = JSON.parse(row.data).items || [];
     } catch {
       continue;
+    }
+    for (const item of items) {
+      const group = groupOf.get(item.id);
+      if (group && !lastVariant.has(group)) lastVariant.set(group, item.id);
     }
     for (const group of new Set(items.map((item) => groupOf.get(item.id)).filter(Boolean))) {
       const entry = bought.get(group) || { orders: 0, last: 0 };
@@ -84,5 +90,11 @@ export function recommendations({ db, workflow, catalog, company }, user, limit 
     .map((entry) => entry.group)
     .slice(0, limit);
 
-  return { version: 1, basis: bought.size ? 'history' : 'catalog', buyAgain, forYou };
+  return {
+    version: 1,
+    basis: bought.size ? 'history' : 'catalog',
+    buyAgain,
+    buyAgainVariants: buyAgain.map((group) => lastVariant.get(group)),
+    forYou,
+  };
 }

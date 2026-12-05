@@ -1,0 +1,462 @@
+/* Beranda baru (Pengaturan perusahaan → Tampilan beranda). Prefix nh- keeps it apart from the
+   classic home, so switching the setting off leaves the old styles untouched. */
+.nh-home {
+  --nh-surface: var(--color-surface, #fff);
+  --nh-border: var(--color-border, #e2e8f0);
+  --nh-text: var(--color-text, #0f172a);
+  --nh-muted: var(--color-text-secondary, #475569);
+  --nh-primary: var(--color-primary, #1d4ed8);
+  --nh-primary-soft: var(--accent-soft, #e8effc);
+  --nh-promo: #c2410c;
+  --nh-promo-soft: #fff7f0;
+  --nh-promo-border: #fbd5b5;
+  --nh-promo-text: #9a3412;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--nh-text);
+}
+:root[data-theme='dark'] .nh-home {
+  --nh-promo: #fb923c;
+  --nh-promo-soft: rgba(251, 146, 60, 0.12);
+  --nh-promo-border: rgba(251, 146, 60, 0.35);
+  --nh-promo-text: #fdba74;
+}
+.nh-home h1,
+.nh-home h2,
+.nh-home h3 {
+  margin: 0;
+}
+.nh-muted {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nh-muted);
+}
+.nh-lead {
+  margin: 4px 0 12px;
+  color: var(--nh-muted);
+}
+.nh-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-warning-soft, #fffbeb);
+  color: var(--color-warning-text, #92400e);
+  font-size: 14px;
+}
+.nh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  background: var(--nh-surface);
+  color: var(--nh-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.nh-button--primary {
+  border-color: var(--nh-primary);
+  background: var(--nh-primary);
+  color: #fff;
+}
+.nh-button--block {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Signed-in buyer: shopping list + summary. */
+.nh-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.nh-list,
+.nh-cart-card,
+.nh-hero,
+.nh-about {
+  background: var(--nh-surface);
+  border: 1px solid var(--nh-border);
+  border-radius: 16px;
+}
+.nh-list {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 24px;
+}
+.nh-list h1 {
+  margin-top: 6px;
+  font-size: clamp(22px, 3vw, 28px);
+  letter-spacing: -0.4px;
+}
+.nh-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nh-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--nh-border);
+}
+.nh-row.is-promo {
+  margin: 4px 0;
+  border: 1px solid var(--nh-promo-border);
+  border-radius: 12px;
+  background: var(--nh-promo-soft);
+}
+.nh-row-image {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-surface-muted, #f1f5f9);
+}
+.nh-row-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.nh-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.nh-row-name {
+  font-weight: 600;
+  color: var(--nh-text);
+  text-decoration: none;
+}
+.nh-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--nh-muted);
+}
+.nh-promo-tag {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--nh-promo);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+:root[data-theme='dark'] .nh-promo-tag {
+  color: #1c1917;
+}
+.nh-row-nudge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nh-promo-text);
+}
+.nh-row-stock {
+  font-size: 12px;
+  color: var(--nh-muted);
+}
+.nh-row-error {
+  font-size: 12px;
+  color: var(--color-danger-text, #b91c1c);
+}
+.nh-row-price {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nh-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nh-stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  background: var(--nh-surface);
+  color: var(--nh-text);
+  font-size: 20px;
+  cursor: pointer;
+}
+.nh-stepper button.is-add {
+  border-color: transparent;
+  background: var(--nh-primary-soft);
+  color: var(--nh-primary);
+  font-weight: 700;
+}
+.nh-stepper button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nh-stepper output {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+}
+.nh-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--color-surface-soft, #f8fafc);
+}
+.nh-empty p {
+  margin: 0;
+  color: var(--nh-muted);
+}
+.nh-list-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nh-border);
+  font-size: 14px;
+}
+.nh-side {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.nh-cart-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nh-cart-card h2 {
+  font-size: 18px;
+}
+.nh-cart-total {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.nh-cart-total strong {
+  font-size: 22px;
+}
+.nh-promo-card {
+  padding: 18px;
+  border-radius: 16px;
+  background: #0e2e66;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  touch-action: pan-y;
+}
+.nh-promo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #bfd3f7;
+}
+.nh-promo-nav {
+  display: flex;
+  gap: 6px;
+}
+.nh-promo-nav button {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  border: 1px solid #4e6ea3;
+  background: transparent;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+.nh-promo-body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #fff;
+  text-decoration: none;
+}
+.nh-promo-body > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nh-promo-body > span:last-child span {
+  font-size: 13px;
+  color: #fed7aa;
+  font-weight: 600;
+}
+.nh-promo-image {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+.nh-promo-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.nh-promo-link {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Guest: who the shop is, how to order, contact. */
+.nh-hero {
+  padding: clamp(20px, 4vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: center;
+}
+.nh-hero-copy {
+  flex: 1 1 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.nh-pill {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: var(--color-surface-muted, #f1f5f9);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nh-muted);
+}
+.nh-hero h1 {
+  font-size: clamp(28px, 4.2vw, 42px);
+  line-height: 1.12;
+  letter-spacing: -0.8px;
+}
+.nh-hero-copy > p:not(.nh-muted) {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--nh-muted);
+}
+.nh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.nh-steps {
+  flex: 1 1 320px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nh-steps li {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-surface-soft, #f8fafc);
+}
+.nh-steps p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--nh-muted);
+}
+.nh-step-number {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--nh-primary);
+  color: #fff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nh-about {
+  padding: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.nh-about-copy {
+  flex: 2 1 380px;
+}
+.nh-about-copy p {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  color: var(--nh-muted);
+}
+.nh-contact {
+  flex: 1 1 280px;
+  font-style: normal;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nh-contact p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.nh-contact p span {
+  font-size: 12px;
+  color: var(--nh-muted);
+}
+
+/* Catalog page: "Sedang promo" filter. */
+.nh-promo-filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  border: 1px solid #c2410c;
+  background: #fff7f0;
+  color: #9a3412;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.nh-promo-filter[aria-current='true'] {
+  background: #c2410c;
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  .nh-list {
+    padding: 16px;
+  }
+  .nh-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+  .nh-row-image {
+    width: 48px;
+    height: 48px;
+  }
+  .nh-row-price {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .nh-stepper {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}

@@ -7,6 +7,7 @@ import {
   availableBrands,
   availableCategories,
   parseCatalogRoute,
+  catalogHref,
   filterProducts,
   rankSearchResults,
   filterCatalogProducts,
@@ -280,5 +281,17 @@ test('search: results start with names that begin with the query', () => {
   assert.ok(
     ranked.indexOf('Dark Chocolate Almond') < ranked.indexOf('Keripik Singkong Balado'),
     'word start before a match inside a word',
+  );
+});
+
+test('filter "Sedang promo" ikut di tautan katalog dan terbaca lagi', () => {
+  const href = catalogHref({ query: 'beras', promo: true });
+  assert.match(href, /promo=1/);
+  assert.equal(parseCatalogRoute(href.slice(1)).promo, true);
+  assert.equal(parseCatalogRoute('/cari?q=beras').promo, false);
+  const category = categories[0];
+  assert.equal(
+    parseCatalogRoute(catalogHref({ categoryId: category.id, promo: true }).slice(1)).promo,
+    true,
   );
 });

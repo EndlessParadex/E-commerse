@@ -263,3 +263,45 @@ test('database BAM lama tetap utuh dan tidak boleh dipakai oleh peluncur perusah
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('beranda baru: mati secara bawaan, bisa dinyalakan dan dimatikan lagi oleh admin', async () => {
+  const app = createApp({ dbPath: ':memory:', installMode: 'company' });
+  try {
+    assert.equal(app.company.snapshot().profile.newHome, false);
+    const cookie = await admin(app);
+    const save = async (revision, patch) =>
+      request(
+        app,
+        'PUT',
+        '/api/admin/company',
+        { version: 1, revision, profile: { ...app.company.snapshot().profile, ...patch } },
+        cookie,
+      );
+    const on = await save(0, { newHome: true });
+    assert.equal(on.status, 200);
+    assert.equal(on.body.profile.newHome, true);
+    assert.equal((await request(app, 'GET', '/api/company')).body.profile.newHome, true);
+    // A save that leaves the field out keeps it.
+    const { newHome, ...rest } = app.company.snapshot().profile;
+    assert.equal(newHome, true);
+    assert.equal(
+      (
+        await request(
+          app,
+          'PUT',
+          '/api/admin/company',
+          { version: 1, revision: 1, profile: rest },
+          cookie,
+        )
+      ).status,
+      200,
+    );
+    assert.equal(app.company.snapshot().profile.newHome, true);
+    assert.equal((await save(2, { newHome: 'ya' })).status, 422);
+    const off = await save(2, { newHome: false });
+    assert.equal(off.status, 200);
+    assert.equal(app.company.snapshot().profile.newHome, false);
+  } finally {
+    app.db.close();
+  }
+});

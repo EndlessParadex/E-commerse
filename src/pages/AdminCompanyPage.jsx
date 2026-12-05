@@ -467,6 +467,37 @@ export default function AdminCompanyPage() {
                 )}
               </div>
             </section>
+            <section
+              className="company-settings-section company-settings-divider"
+              aria-labelledby="company-home-title"
+            >
+              <div className="company-section-heading">
+                <h3 id="company-home-title">Tampilan beranda</h3>
+                <p>
+                  Bisa dinyalakan dan dimatikan kapan saja. Data pesanan dan keranjang tidak
+                  berubah.
+                </p>
+              </div>
+              <div className="company-visibility-options">
+                <label className="company-toggle" htmlFor="company-newHome">
+                  <input
+                    id="company-newHome"
+                    type="checkbox"
+                    checked={draft.newHome === true}
+                    onChange={(event) => update('newHome', event.target.checked)}
+                    aria-describedby="company-newHome-help"
+                  />
+                  <span className="company-toggle-copy">
+                    <strong>Gunakan beranda baru (daftar belanja)</strong>
+                    <span id="company-newHome-help">
+                      Pembeli yang masuk melihat daftar barang yang biasa dipesan dengan tombol − /
+                      +. Tamu melihat perkenalan toko, cara pesan, dan kontak. Matikan untuk kembali
+                      ke beranda sebelumnya.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </section>
             {failure && (
               <p className="admin-form-alert" role="alert">
                 {failure}

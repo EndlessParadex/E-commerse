@@ -51,9 +51,11 @@ export function catalogHref({
   brandId = '',
   query = '',
   sort = 'popular',
+  promo = false,
 } = {}) {
   const params = new URLSearchParams();
   if (query) params.set('q', query);
+  if (promo) params.set('promo', '1');
   if (brandId) params.set('merek', brandId);
   if (sort !== 'popular') params.set('urut', sort);
   let path = '/cari';
@@ -154,6 +156,7 @@ export function parseCatalogRoute(route) {
         categoryId: url.searchParams.get('kategori') || '',
         subcategoryId: url.searchParams.get('sub') || '',
         sort: url.searchParams.get('urut') || 'popular',
+        promo: url.searchParams.get('promo') === '1',
       };
     }
     if (url.pathname === '/cari')
@@ -164,6 +167,7 @@ export function parseCatalogRoute(route) {
         subcategoryId: url.searchParams.get('sub') || '',
         brandId: url.searchParams.get('merek') || '',
         sort: url.searchParams.get('urut') || 'popular',
+        promo: url.searchParams.get('promo') === '1',
       };
     const match = url.pathname.match(/^\/kategori\/([^/]+)(?:\/([^/]+))?$/);
     if (!match) return null;
@@ -178,6 +182,7 @@ export function parseCatalogRoute(route) {
       query: url.searchParams.get('q') || '',
       brandId: url.searchParams.get('merek') || '',
       sort: url.searchParams.get('urut') || 'popular',
+      promo: url.searchParams.get('promo') === '1',
     };
   } catch {
     return { kind: 'invalid' };

@@ -21,6 +21,7 @@ import CategoryShortcuts from './CategoryShortcuts';
 import FeaturedProducts from './FeaturedProducts';
 import RecommendedProducts from './RecommendedProducts';
 import './NewHome.css';
+import { orderSteps } from '../../data/orderSteps';
 
 /**
  * The home switched on in Pengaturan perusahaan ("Gunakan beranda baru"). A signed-in buyer
@@ -35,24 +36,7 @@ export default function NewHome() {
 
 function GuestHome() {
   const { profile, commerce } = useCompany();
-  const steps = [
-    {
-      title: 'Daftarkan toko',
-      body: commerce?.verificationRequired
-        ? 'Isi nama toko dan alamat antar. Akun diperiksa dulu sebelum bisa memesan.'
-        : 'Isi nama toko dan alamat antar untuk mulai memesan.',
-    },
-    {
-      title: 'Pilih barang',
-      body: 'Cari di katalog, pilih ukuran dan kemasan, masukkan keranjang.',
-    },
-    {
-      title: 'Terima barang',
-      body: profile.codEnabled
-        ? 'Barang diantar ke toko. Bayar tunai saat barang sampai.'
-        : 'Barang diantar ke toko sesuai jadwal pengiriman.',
-    },
-  ];
+  const steps = orderSteps(profile, commerce);
   return (
     <div className="nh-home nh-guest">
       <section className="nh-hero" aria-labelledby="nh-hero-title">

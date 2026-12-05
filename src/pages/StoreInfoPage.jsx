@@ -3,6 +3,7 @@ import useCompany from '../state/useCompany';
 import { useContext } from 'react';
 import { ShopContext } from '../state/useShop';
 import './StoreInfoPage.css';
+import AboutPage from './AboutPage';
 
 const pages = {
   tentang: {
@@ -262,6 +263,17 @@ export default function StoreInfoPage({ page }) {
     };
   }
   const content = configured[page] || configured.bantuan;
+  const nav = (
+    <nav className="store-info-nav" aria-label="Halaman informasi">
+      {Object.entries(configured).map(([id, item]) => (
+        <a key={id} href={'#/' + id} aria-current={id === page ? 'page' : undefined}>
+          {item.title}
+        </a>
+      ))}
+    </nav>
+  );
+  // New look (Pengaturan perusahaan → beranda baru) for "Tentang"; switch off for the old page.
+  if (page === 'tentang' && companyProfile.newHome === true) return <AboutPage nav={nav} />;
   return (
     <div className="store-info-page">
       <nav className="shop-breadcrumb" aria-label="Breadcrumb">
@@ -275,13 +287,7 @@ export default function StoreInfoPage({ page }) {
         <p>{content.intro}</p>
       </header>
       <div className="store-info-layout">
-        <nav className="store-info-nav" aria-label="Halaman informasi">
-          {Object.entries(configured).map(([id, item]) => (
-            <a key={id} href={'#/' + id} aria-current={id === page ? 'page' : undefined}>
-              {item.title}
-            </a>
-          ))}
-        </nav>
+        {nav}
         <div className="store-info-content">
           {content.sections.map((section) => (
             <section key={section.title}>

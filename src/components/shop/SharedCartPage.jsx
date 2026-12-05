@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useShop } from '../../state/useShop';
+import useCompany from '../../state/useCompany';
 import ProductImage from './ProductImage';
 import { products } from '../../data/products';
 import { cartCounts } from '../../data/cartValidation';
@@ -29,6 +30,7 @@ import { displaySize } from '../../data/sizeDisplay.js';
 
 export function SharedCartBar() {
   const { shared, setCartMode } = useShop();
+  const fresh = useCompany().profile.newHome === true;
   if (shared?.personal)
     return (
       <aside className="shared-cart-bar" aria-label="Mode belanja pribadi">
@@ -42,6 +44,11 @@ export function SharedCartBar() {
       </aside>
     );
   if (!shared?.enabled) return null;
+  // New look: on the Sales home the visit board is the store picker and already links to
+  // personal shopping, so "belum ada toko dipilih" there only repeats it.
+  const home = ['', '#', '#/'].includes(window.location.hash);
+  if (fresh && home && shared.role === 'sales' && !shared.cart && shared.status !== 'loading')
+    return null;
   return (
     <aside className="shared-cart-bar" aria-label="Toko keranjang aktif">
       <span>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import { wibToday } from '../../data/storeCartTarget';
 import { normalizeWhatsApp } from '../../state/whatsappModel';
+import useCompany from '../../state/useCompany';
 import './SalesVisitBoard.css';
 
 const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -48,6 +49,10 @@ const STATES = {
   },
 };
 const ORDER = ['empty', 'open', 'locked', 'finalized'];
+// New look (Pengaturan perusahaan → beranda baru): carts already started come first, then the
+// ones still empty; locked and finalized carts are done for the day and sink to the bottom.
+const ROUTE_ORDER = ['open', 'empty', 'locked', 'finalized'];
+const isDone = (state) => state === 'locked' || state === 'finalized';
 const stateOf = (store) => (STATES[store.visit?.status] ? store.visit.status : 'empty');
 const FILTERS = [
   { id: 'all', label: 'Semua' },
@@ -82,6 +87,129 @@ function ChatIcon() {
   );
 }
 
+function scheduleText(schedule) {
+  return schedule
+    ? weekdays[schedule.weekday] +
+        ' · ' +
+        (schedule.intervalWeeks === 2 ? 'Dua mingguan' : 'Mingguan')
+    : 'Jadwal belum ditetapkan';
+}
+
+/**
+ * New look of a visit day: a numbered route (done carts ticked) beside one focus panel for the
+ * picked store. On phones the panel sits above the route and every stop carries its own action.
+ */
+function VisitRoute({ stores, visitDate, readOnly, loading, onChoose }) {
+  const [picked, setPicked] = useState('');
+  const current = stores.find((store) => !isDone(stateOf(store)));
+  const focus = stores.find((store) => store.id === picked) || current || stores[0];
+  if (!focus) return null;
+  const go = (store) => {
+    const state = STATES[stateOf(store)];
+    return (
+      !readOnly && (
+        <button
+          type="button"
+          className={
+            'sales-route-go' + (state.primary || stateOf(store) === 'open' ? ' is-primary' : '')
+          }
+          disabled={loading}
+          aria-label={state.action + ' ' + store.storeName}
+          onClick={() => void onChoose?.(store, visitDate)}
+        >
+          {state.action} <span aria-hidden="true">→</span>
+        </button>
+      )
+    );
+  };
+  const focusState = stateOf(focus);
+  const focusLabel = isDone(focusState)
+    ? STATES[focusState].badge
+    : focus === current
+      ? 'Sekarang'
+      : STATES[focusState].badge;
+  const wa = whatsAppHref(focus.phone);
+  return (
+    <div className="sales-route-layout">
+      <ol className="sales-route" aria-label="Urutan kunjungan">
+        {stores.map((store, index) => {
+          const state = stateOf(store);
+          const done = isDone(state);
+          const now = store === current;
+          const badge = done ? 'Selesai' : now ? 'Sekarang' : STATES[state].badge;
+          return (
+            <li
+              key={store.id}
+              className={
+                'sales-stop is-' + state + (done ? ' is-done' : '') + (now ? ' is-current' : '')
+              }
+            >
+              <span className="sales-stop-mark" aria-hidden="true">
+                {done ? '✓' : index + 1}
+              </span>
+              <div className="sales-stop-card">
+                <button
+                  type="button"
+                  className="sales-stop-pick"
+                  aria-pressed={store === focus}
+                  onClick={() => setPicked(store.id)}
+                >
+                  <span className="sales-stop-head">
+                    <strong>{store.storeName}</strong>
+                    <small>{store.storeCode}</small>
+                  </span>
+                  {store.address && (
+                    <span className="sales-stop-line sales-stop-address">{store.address}</span>
+                  )}
+                  <span className="sales-stop-line">{STATES[state].cart(store.visit)}</span>
+                  <span className="sales-stop-badge">{badge}</span>
+                </button>
+                {!done && <div className="sales-stop-actions">{go(store)}</div>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <aside className="sales-focus" aria-label={'Toko dipilih: ' + focus.storeName}>
+        <p className={'sales-focus-label is-' + (focus === current ? 'current' : focusState)}>
+          {focusLabel}
+        </p>
+        <h3>{focus.storeName}</h3>
+        <p className="sales-focus-meta">
+          {focus.storeCode}
+          {focus.address ? ' · ' + focus.address : ''}
+        </p>
+        <div className="sales-focus-facts">
+          <span>
+            <small>Jadwal</small>
+            {scheduleText(focus.deliverySchedule)}
+          </span>
+          <span>
+            <small>Dikirim</small>
+            {weekdayOf(visitDate)}, {dateLabel(visitDate, { day: 'numeric', month: 'long' })}
+          </span>
+        </div>
+        <p className={'sales-focus-cart is-' + focusState}>
+          {STATES[focusState].cart(focus.visit)}
+        </p>
+        {go(focus)}
+        {wa && (
+          <a
+            className="sales-focus-wa"
+            href={wa}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={'WhatsApp ' + focus.storeName}
+          >
+            <ChatIcon />
+            <span>Chat toko di WhatsApp</span>
+          </a>
+        )}
+      </aside>
+    </div>
+  );
+}
+
 /**
  * Sales visit board: day tabs with counts, today's progress, status filters and one card
  * per store with the next step for its cart. Used on the Sales home and, read only, in the
@@ -95,6 +223,7 @@ export default function SalesVisitBoard({
   headingLevel = 1,
 }) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
+  const fresh = useCompany().profile.newHome === true;
   const [today] = useState(wibToday);
   const days = Array.from({ length: 7 }, (_, index) => addDays(today, index));
   const [visitDate, setVisitDate] = useState(today);
@@ -150,8 +279,9 @@ export default function SalesVisitBoard({
     setVisitDate(date);
   };
   const view = (visitDate ? result : result || assigned) || emptyResult;
+  const order = fresh ? ROUTE_ORDER : ORDER;
   const stores = visitDate
-    ? [...view.stores].sort((a, b) => ORDER.indexOf(stateOf(a)) - ORDER.indexOf(stateOf(b)))
+    ? [...view.stores].sort((a, b) => order.indexOf(stateOf(a)) - order.indexOf(stateOf(b)))
     : view.stores;
   const counts = Object.fromEntries(
     FILTERS.map(({ id }) => [
@@ -164,10 +294,19 @@ export default function SalesVisitBoard({
   const total = daySummary?.total ?? view.total;
   const filled = daySummary?.filled ?? stores.filter((store) => stateOf(store) !== 'empty').length;
   const tabs = [...days, ''];
+  // New look only: with no store assigned at all, eight tabs of "0 toko" say nothing.
+  const unassigned =
+    fresh && shared.stores?.total === 0 && !query && !summary?.some((day) => day.total > 0);
+  const nextDay =
+    fresh && visitDate && summary
+      ? summary.find((day) => day.date > visitDate && day.total > 0)
+      : null;
 
   return (
     <section
-      className={'sales-board' + (readOnly ? ' is-read-only' : '')}
+      className={
+        'sales-board' + (fresh ? ' sales-board--glass' : '') + (readOnly ? ' is-read-only' : '')
+      }
       aria-labelledby="sales-board-title"
     >
       <header className="sales-board-hero">
@@ -177,11 +316,11 @@ export default function SalesVisitBoard({
           <p>Pilih hari, lalu isi keranjang toko untuk tanggal pengiriman itu.</p>
           {!readOnly && onRegister && (
             <button type="button" className="sales-board-register" onClick={onRegister}>
-              <span aria-hidden="true">+</span> Daftar toko
+              <span aria-hidden="true">+</span> {fresh ? 'Daftarkan toko baru' : 'Daftar toko'}
             </button>
           )}
         </div>
-        {visitDate && (
+        {visitDate && !unassigned && (
           <div className="sales-board-progress">
             <p>
               <strong>
@@ -203,6 +342,7 @@ export default function SalesVisitBoard({
         )}
         <div
           className="sales-board-days"
+          hidden={unassigned}
           role="tablist"
           aria-label="Hari kunjungan"
           onKeyDown={(event) => {
@@ -229,12 +369,13 @@ export default function SalesVisitBoard({
                 aria-selected={visitDate === date}
                 aria-controls="sales-board-panel"
                 tabIndex={visitDate === date ? 0 : -1}
+                className={fresh && day?.total === 0 ? 'is-quiet' : undefined}
                 onClick={() => choose(date)}
               >
                 <strong>{dayName(date, index)}</strong>
                 <small>
                   {shortDate(date)}
-                  {day ? ' · ' + day.total + ' toko' : ''}
+                  {day ? ' · ' + (fresh && !day.total ? 'kosong' : day.total + ' toko') : ''}
                 </small>
                 {day && day.total > 0 && (
                   <span className="sales-board-dots" aria-hidden="true">
@@ -261,7 +402,21 @@ export default function SalesVisitBoard({
       </header>
 
       <div className="sales-board-body" id="sales-board-panel" role="tabpanel">
-        <div className="sales-board-tools">
+        {unassigned && (
+          <div className="sales-board-start">
+            <h3>Belum ada toko yang ditugaskan ke Anda</h3>
+            <p>
+              Toko dan jadwal kunjungan diatur oleh Admin atau Owner BAM. Setelah ditugaskan, toko
+              muncul di sini sesuai hari pengirimannya.
+            </p>
+            {!readOnly && onRegister && (
+              <button type="button" className="sales-route-go is-primary" onClick={onRegister}>
+                <span aria-hidden="true">+</span> Daftarkan toko baru
+              </button>
+            )}
+          </div>
+        )}
+        <div className="sales-board-tools" hidden={unassigned}>
           <form
             className="sales-board-search"
             role="search"
@@ -294,14 +449,25 @@ export default function SalesVisitBoard({
             </div>
           )}
         </div>
-        <p className="sales-board-meta" role="status">
+        <p className="sales-board-meta" role="status" hidden={unassigned}>
           {visitDate
             ? `${weekdayOf(visitDate)}, ${longDate(visitDate)} · ${total} toko · ${counts.empty} belum diisi`
             : `${view.total} toko ditugaskan · Halaman ${view.page} dari ${view.pages}`}
         </p>
 
-        <div className="sales-board-grid">
-          {shown.map((store) => {
+        {fresh && visitDate && shown.length > 0 && (
+          <VisitRoute
+            // A new day or filter starts on that list's current store again.
+            key={visitDate + filter}
+            stores={shown}
+            visitDate={visitDate}
+            readOnly={readOnly}
+            loading={loading}
+            onChoose={onChoose}
+          />
+        )}
+        <div className="sales-board-grid" hidden={fresh && Boolean(visitDate)}>
+          {(fresh && visitDate ? [] : shown).map((store) => {
             const state = visitDate ? STATES[stateOf(store)] : null;
             const schedule = store.deliverySchedule;
             const delivery = visitDate || nextStoreDelivery(schedule, today);
@@ -367,7 +533,7 @@ export default function SalesVisitBoard({
             );
           })}
         </div>
-        {!shown.length && (
+        {!shown.length && !unassigned && (
           <p className="sales-board-empty">
             {loading
               ? 'Memuat daftar toko…'
@@ -378,6 +544,16 @@ export default function SalesVisitBoard({
                   : visitDate
                     ? 'Tidak ada toko terjadwal pada hari ini.'
                     : 'Belum ada toko yang ditugaskan. Hubungi Admin atau Owner BAM.'}
+            {nextDay && !loading && !query && filter === 'all' && (
+              <button
+                type="button"
+                className="sales-board-next"
+                onClick={() => choose(nextDay.date)}
+              >
+                Berikutnya: {dayName(nextDay.date, days.indexOf(nextDay.date))},{' '}
+                {shortDate(nextDay.date)} · {nextDay.total} toko <span aria-hidden="true">→</span>
+              </button>
+            )}
           </p>
         )}
         {view.pages > 1 && (

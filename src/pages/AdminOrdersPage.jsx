@@ -16,7 +16,14 @@ import ConfirmDialog from '../components/shop/ConfirmDialog';
 import CancelOrderDialog from '../components/shop/CancelOrderDialog';
 import { driverNames } from '../data/companyProfile';
 import { shortOrderNumber } from '../data/orderListPresentation';
+import { FOCUS_DRIVERS_KEY } from './AdminCompanyPage';
 import '../styles/workflow.css';
+import OrderFree from '../components/shop/OrderFree';
+import { orderUnits } from '../data/orderFree';
+import { displaySize } from '../data/sizeDisplay.js';
+import CodSettlementFields from '../components/admin/CodSettlementFields';
+import { DEFAULT_CREDIT_DAYS, orderCredit, receivedFromForm } from '../data/codSettlement';
+import { accountApi } from '../components/account/accountApi';
 
 // Store delivery dates are plain YYYY-MM-DD days; show them like other dates ("2 Nov 2026").
 const deliveryDay = (value) => {
@@ -31,20 +38,36 @@ const deliveryDay = (value) => {
       });
 };
 
+// Tabs in the order work moves through; `act` marks statuses that wait on the shop.
 const ORDER_FILTERS = [
-  { id: 'awaiting_acceptance', label: 'Menunggu persetujuan total' },
   { id: 'all', label: 'Semua' },
-  { id: 'awaiting_payment', label: 'Menunggu pembayaran' },
-  { id: 'awaiting_confirmation', label: 'Menunggu konfirmasi COD' },
-  { id: 'awaiting_review', label: 'Menunggu pemeriksaan toko' },
-  { id: 'processing', label: 'Diproses' },
+  {
+    id: 'awaiting_acceptance',
+    label: 'Persetujuan',
+    title: 'Menunggu pembeli menyetujui total baru',
+    act: true,
+  },
+  { id: 'awaiting_payment', label: 'Belum bayar', title: 'Menunggu pembayaran' },
+  {
+    id: 'awaiting_confirmation',
+    label: 'Cek COD',
+    title: 'Menunggu konfirmasi COD',
+    act: true,
+  },
+  {
+    id: 'awaiting_review',
+    label: 'Cek toko',
+    title: 'Menunggu pemeriksaan toko',
+    act: true,
+  },
+  { id: 'processing', label: 'Perlu dikirim', title: 'Diproses, belum dikirim', act: true },
   { id: 'shipped', label: 'Dikirim' },
   { id: 'completed', label: 'Selesai' },
   { id: 'cancelled', label: 'Dibatalkan' },
   { id: 'expired', label: 'Kedaluwarsa' },
 ];
 
-export default function AdminOrdersPage({ initialFilter = 'all' }) {
+export default function AdminOrdersPage({ initialFilter = 'all', statusCounts = null }) {
   const company = useCompany();
   const [shippingCost, setShippingCost] = useState(''),
     [rejectionReason, setRejectionReason] = useState('');
@@ -68,6 +91,9 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
     retry,
   } = useOrderSearch('admin', query, filter);
   const [target, setTarget] = useState(null);
+  // "Barang sampai" for COD: lunas, bayar sebagian or ngutang. Nothing is assumed paid.
+  const [settle, setSettle] = useState({ mode: 'paid', amount: '', note: '' });
+  const [creditDays, setCreditDays] = useState(DEFAULT_CREDIT_DAYS);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [courier, setCourier] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
@@ -102,7 +128,11 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
       const result = await changeServerOrder(
         order.id,
         bulk,
-        bulk === 'ship' ? { driverName: bulkDriver } : {},
+        bulk === 'ship'
+          ? { driverName: bulkDriver }
+          : isCOD(order)
+            ? { received: order.total }
+            : {},
         order.revision,
       );
       if (result.error) failedOrders.push(shortOrderNumber(order.id) + ' (' + result.error + ')');
@@ -128,9 +158,30 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
     setReference('');
     setError('');
     setDriverName('');
+    setSettle({ mode: 'paid', amount: '', note: '' });
+    setCreditDays(DEFAULT_CREDIT_DAYS);
+    // A store may have its own payment period, set by the owner on the Piutang page.
+    if (server && action === 'complete' && isCOD(order) && order.b2b?.storeId)
+      accountApi('/api/admin/receivables/terms?storeId=' + encodeURIComponent(order.b2b.storeId))
+        .then((terms) => setCreditDays(terms.days))
+        .catch(() => {});
   };
+  const codComplete = server && target?.action === 'complete' && isCOD(target.order);
+  const settlement = codComplete ? receivedFromForm(target.order.total, settle) : null;
+  // Short enough to fit the dialog button on one line; the summary above shows both amounts.
+  const settleLabel = !settlement
+    ? ''
+    : settlement.received === null
+      ? 'Simpan'
+      : settlement.received === target.order.total
+        ? 'Tandai lunas'
+        : 'Simpan · utang ' + rupiah(target.order.total - settlement.received);
   const confirm = async () => {
     if (pending.current) return;
+    if (settlement?.error) {
+      setError(settlement.error);
+      return;
+    }
     pending.current = true;
     setBusy(true);
     const result = server
@@ -139,12 +190,14 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
           target.action,
           target.action === 'ship'
             ? { driverName }
-            : {
-                courier,
-                reference,
-                shippingCost: shippingCost === '' ? null : Number(shippingCost),
-                reason: rejectionReason,
-              },
+            : codComplete
+              ? { received: settlement.received, note: settle.note.trim() || undefined }
+              : {
+                  courier,
+                  reference,
+                  shippingCost: shippingCost === '' ? null : Number(shippingCost),
+                  reason: rejectionReason,
+                },
           target.order.revision,
         )
       : updatePreviewOrder(target.order.id, target.action, window.sessionStorage, {
@@ -174,6 +227,34 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
           {loading ? 'Memuat…' : `${total ?? orders.length} pesanan`}
         </span>
       </div>
+      <div className="admin-order-tabs" role="group" aria-label="Status pesanan">
+        {ORDER_FILTERS.map((item) => {
+          const count = !statusCounts
+            ? null
+            : item.id === 'all'
+              ? Object.values(statusCounts).reduce((sum, value) => sum + value, 0)
+              : statusCounts[item.id] || 0;
+          return (
+            <button
+              type="button"
+              key={item.id}
+              title={item.title}
+              aria-pressed={filter === item.id}
+              onClick={() => {
+                setFilter(item.id);
+                setSelectedIds([]);
+              }}
+            >
+              {item.label}
+              {count !== null && (
+                <span className={'admin-order-tab-count' + (item.act && count ? ' is-due' : '')}>
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
       <details className="admin-order-help">
         <summary>Informasi pembayaran dan pengiriman</summary>
         <p>
@@ -193,20 +274,6 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Nomor pesanan, penerima, produk, atau SKU"
           />
-        </div>
-        <div className="admin-field">
-          <label htmlFor="admin-order-status">Status pesanan</label>
-          <select
-            id="admin-order-status"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          >
-            {ORDER_FILTERS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
       {!loading && !failed && (
@@ -242,7 +309,7 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
           <p>
             {query.trim() || filter !== 'all'
               ? 'Ubah kata pencarian atau status pesanan.'
-              : 'Buat pesanan melalui checkout untuk mencoba halaman ini.'}
+              : 'Pesanan dari pembeli akan muncul di sini begitu ada yang checkout.'}
           </p>
           {query.trim() || filter !== 'all' ? (
             <button
@@ -310,11 +377,22 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
                 </header>
                 <div className="workflow-order-summary">
                   <span>
-                    {order.items.reduce((sum, item) => sum + item.quantity, 0)} kemasan ·{' '}
-                    {order.payment.label}
+                    {orderUnits(order)} kemasan · {order.payment.label}
                   </span>
                   <strong>{rupiah(order.total)}</strong>
                 </div>
+                {orderCredit(order) && (
+                  <p
+                    className={
+                      'workflow-credit' + (orderCredit(order).overdue ? ' is-overdue' : '')
+                    }
+                  >
+                    Belum lunas · sisa <strong>{rupiah(orderCredit(order).balance)}</strong> ·{' '}
+                    {orderCredit(order).overdue
+                      ? 'lewat jatuh tempo ' + orderCredit(order).overdueDays + ' hari'
+                      : 'jatuh tempo ' + dateLabel(orderCredit(order).dueAt)}
+                  </p>
+                )}
                 {order.codFixedTotal && order.status === 'processing' && (
                   <p className="workflow-preview">
                     {order.b2b
@@ -349,7 +427,8 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
                           <div>
                             <strong>{display.name}</strong>
                             <small>
-                              {item.id} · {display.sizeLabel || 'Ukuran belum tercatat'}
+                              {item.id} ·{' '}
+                              {displaySize(display.sizeLabel) || 'Ukuran belum tercatat'}
                             </small>
                             <PackagingSummary
                               packaging={display.packaging}
@@ -358,6 +437,7 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
                             <span>
                               {item.quantity} × {rupiah(item.price)}
                             </span>
+                            <OrderFree item={item} />
                           </div>
                         </li>
                       );
@@ -513,6 +593,12 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
               )
               .join(', ')}
           </p>
+          {bulk === 'complete' && completeSelection.some(isCOD) && (
+            <p className="workflow-preview">
+              Pesanan COD di sini dicatat <strong>lunas penuh</strong>. Untuk bayar sebagian atau
+              ngutang, selesaikan pesanan itu satu per satu.
+            </p>
+          )}
           {bulk === 'ship' && (
             <div className="admin-field">
               <label htmlFor="bulk-driver">Sopir</label>
@@ -571,27 +657,51 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
                       ? server
                         ? 'Catat pengiriman'
                         : 'Catat pengiriman simulasi'
-                      : target.action === 'complete'
-                        ? 'Selesaikan pesanan?'
-                        : server
-                          ? 'Catat pembayaran manual?'
-                          : 'Catat pembayaran simulasi?'
+                      : codComplete
+                        ? 'Barang sampai: berapa yang dibayar?'
+                        : target.action === 'complete'
+                          ? 'Selesaikan pesanan?'
+                          : server
+                            ? 'Catat pembayaran manual?'
+                            : 'Catat pembayaran simulasi?'
           }
-          confirmLabel={server ? 'Simpan perubahan' : 'Simpan status simulasi'}
+          confirmLabel={
+            codComplete ? settleLabel : server ? 'Simpan perubahan' : 'Simpan status simulasi'
+          }
+          // Without drivers the shipment cannot be recorded; say so instead of failing on save.
+          confirmDisabled={
+            (server && target.action === 'ship' && !driverNames(company.profile).length) ||
+            Boolean(settlement?.error)
+          }
           onConfirm={confirm}
           onClose={() => setTarget(null)}
           error={error}
         >
           <p>
-            Pesanan {target.order.id}.{' '}
+            Pesanan <span title={target.order.id}>{shortOrderNumber(target.order.id)}</span>.{' '}
             {target.action === 'approve_payment'
               ? 'Periksa alamat, stok, ongkir dan rekening toko. Pelanggan akan menerima total akhir untuk disetujui sebelum pembayaran dimulai.'
               : target.action === 'confirm_cod'
                 ? 'Pastikan alamat dan pesanan sudah diperiksa. Setelah dikonfirmasi, toko bertanggung jawab menyiapkan atau membatalkan pesanan. Pembayaran tetap dilakukan saat barang diterima.'
-                : server
-                  ? 'Pastikan informasi pembayaran atau pengiriman telah diperiksa sebelum mencatatnya.'
-                  : 'Perubahan ini hanya untuk pratinjau, tanpa pembayaran atau pengiriman nyata.'}
+                : codComplete
+                  ? (target.order.b2b?.storeName || target.order.recipient) +
+                    '. Isi uang yang benar-benar diterima sopir; kekurangannya tercatat sebagai utang toko.'
+                  : server
+                    ? 'Pastikan informasi pembayaran atau pengiriman telah diperiksa sebelum mencatatnya.'
+                    : 'Perubahan ini hanya untuk pratinjau, tanpa pembayaran atau pengiriman nyata.'}
           </p>
+          {codComplete && (
+            <CodSettlementFields
+              total={target.order.total}
+              creditDays={creditDays}
+              value={settle}
+              disabled={busy}
+              onChange={(next) => {
+                setSettle(next);
+                setError('');
+              }}
+            />
+          )}
           {target.order.commerceVersion === 31 &&
             ['approve_payment', 'confirm_cod'].includes(target.action) && (
               <>
@@ -671,9 +781,22 @@ export default function AdminOrdersPage({ initialFilter = 'all' }) {
                 </select>
               </label>
               {!driverNames(company.profile).length && (
-                <p>
-                  Belum ada sopir. Isi namanya di{' '}
-                  <a href="#/admin/perusahaan">Pengaturan perusahaan</a>.
+                <p className="shop-warning" role="status">
+                  Pengiriman belum bisa dicatat karena daftar sopir masih kosong. Tambahkan nama
+                  sopir di{' '}
+                  <a
+                    href="#/admin/perusahaan"
+                    onClick={() => {
+                      try {
+                        window.sessionStorage.setItem(FOCUS_DRIVERS_KEY, '1');
+                      } catch {
+                        // The link still opens the settings page without the focus hint.
+                      }
+                    }}
+                  >
+                    Pengaturan perusahaan → Sopir
+                  </a>
+                  , lalu buka lagi pesanan ini.
                 </p>
               )}
             </>

@@ -3,6 +3,7 @@ import { paymentInstructions, paymentMethod } from '../../state/paymentMethods';
 import { rupiah } from './shopPresentation';
 import './PaymentPicker.css';
 import { dateLabel } from './shopPresentation';
+import { orderCredit } from '../../data/codSettlement';
 
 export default function PaymentDetails({ order, showContinue = true }) {
   if (order.commerceVersion === 31) return <CommercePayment key={order.id} order={order} />;
@@ -10,6 +11,7 @@ export default function PaymentDetails({ order, showContinue = true }) {
   const cancelled = order.status === 'cancelled';
   const expired = order.status === 'expired';
   const paid = order.payment.status === 'paid';
+  const credit = orderCredit(order);
   const failed = order.payment.status === 'failed';
   const cashOnDelivery =
     order.payment.groupId === 'cod' || /^(cod|bayar di tempat)$/i.test(order.payment.label);
@@ -22,24 +24,28 @@ export default function PaymentDetails({ order, showContinue = true }) {
       ? 'Kedaluwarsa'
       : paid
         ? 'Sudah dibayar'
-        : failed
-          ? 'Pembayaran gagal'
-          : cashOnDelivery
-            ? 'Bayar di tempat'
-            : order.payment.id
-              ? 'Belum dibayar'
-              : 'Metode tercatat';
+        : credit
+          ? 'Belum lunas'
+          : failed
+            ? 'Pembayaran gagal'
+            : cashOnDelivery
+              ? 'Bayar di tempat'
+              : order.payment.id
+                ? 'Belum dibayar'
+                : 'Metode tercatat';
   const statusClass = cancelled
     ? 'is-cancelled'
     : expired
       ? 'is-expired'
       : paid
         ? 'is-paid'
-        : failed
-          ? 'is-failed'
-          : cashOnDelivery
-            ? 'is-cod'
-            : '';
+        : credit
+          ? 'is-cod'
+          : failed
+            ? 'is-failed'
+            : cashOnDelivery
+              ? 'is-cod'
+              : '';
   return (
     <section className="confirmation-card payment-details" aria-labelledby="payment-details-title">
       <div className="payment-details-heading">
@@ -71,6 +77,12 @@ export default function PaymentDetails({ order, showContinue = true }) {
         <p role="status">
           Toko sedang memeriksa permintaan pesanan. Stok belum ditahan dan instruksi pembayaran
           belum dikonfirmasi. Tunggu persetujuan toko sebelum membayar.
+        </p>
+      ) : credit ? (
+        <p role="status">
+          Barang sudah diterima. Dibayar {rupiah(credit.received)}, sisa{' '}
+          <strong>{rupiah(credit.balance)}</strong> paling lambat{' '}
+          <strong>{dateLabel(credit.dueAt)}</strong>.
         </p>
       ) : paid ? (
         <p role="status">

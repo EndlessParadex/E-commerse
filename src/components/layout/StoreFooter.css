@@ -33,6 +33,25 @@
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
+/* Lives here, not in admin CSS, so customers get it on every public page. */
+.store-footer-contact {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  color: var(--color-text-muted);
+}
+.store-footer-contact address {
+  font-style: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.store-footer-contact a {
+  justify-self: start;
+  color: var(--color-link);
+  overflow-wrap: anywhere;
+}
 .store-footer .store-footer-company {
   color: var(--color-text-strong);
   font-size: 1rem;
@@ -50,8 +69,8 @@
   color: var(--color-link);
 }
 .store-footer-bottom {
-  max-width: 1160px;
-  margin: auto;
+  /* 1160px wide and centred, but never closer than 20px to the screen edge. */
+  margin: 0 max(20px, calc((100% - 1160px) / 2));
   padding: 10px 0;
   border-top: 1px solid var(--color-border-store);
   display: flex;
@@ -135,5 +154,114 @@
     flex-direction: column;
     gap: 2px;
     padding: 12px 0 20px;
+  }
+}
+
+/* New footer (Pengaturan perusahaan → Tampilan beranda). */
+.store-footer--new {
+  margin-top: 48px;
+  background: var(--color-surface);
+}
+.store-footer-help {
+  /* Same edges as the columns below (1200px container minus its 20px padding). */
+  width: min(1160px, calc(100% - 40px));
+  /* Inside the footer, not overlapping the page above: pages with a coloured or glass
+     background would otherwise show their edge cutting through the band. */
+  margin: 28px auto 0;
+  box-sizing: border-box;
+  padding: 22px 26px;
+  border-radius: 16px;
+  background: #0e2e66;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.store-footer .store-footer-help h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  color: #fff;
+}
+.store-footer .store-footer-help p {
+  margin: 4px 0 0;
+  color: #d5e1f6;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.store-footer .store-footer-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: #22c55e;
+  color: #062e14;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.store-footer .store-footer-help a:hover {
+  background: #4ade80;
+  color: #062e14;
+}
+.store-footer-inner--new {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) repeat(2, minmax(0, 0.8fr));
+  gap: 32px 40px;
+  padding-top: 36px;
+}
+.store-footer-reach {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.store-footer-line {
+  display: flex;
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+.store-footer-line svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-link-bright);
+}
+.store-footer-line address {
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.store-footer-line a {
+  color: var(--color-link);
+  overflow-wrap: anywhere;
+}
+.store-footer-inner--new nav a {
+  min-height: 36px;
+}
+@media (max-width: 800px) {
+  .store-footer-inner--new {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-footer-inner--new .store-footer-reach {
+    grid-column: 1 / -1;
+  }
+  .store-footer--new {
+    margin-top: 24px;
+  }
+  .store-footer-help {
+    width: auto;
+    margin: 20px 16px 0;
+  }
+  .store-footer-inner--new {
+    padding-top: 24px;
+  }
+  .store-footer .store-footer-help a {
+    width: 100%;
+    justify-content: center;
+  }
+  .store-footer-help-number {
+    display: none;
   }
 }

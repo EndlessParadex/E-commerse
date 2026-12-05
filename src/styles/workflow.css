@@ -549,3 +549,16 @@
   white-space: nowrap;
   border: 0;
 }
+/* A COD order delivered with money still owed by the store. */
+.workflow-credit {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+}
+.workflow-credit.is-overdue {
+  background: #fff7ed;
+  color: #9a3412;
+}

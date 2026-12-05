@@ -105,9 +105,13 @@ test('account website: buyer security summary, admin password settings, registra
         const proto =
           e.tagName === 'TEXTAREA'
             ? dom.HTMLTextAreaElement.prototype
-            : dom.HTMLInputElement.prototype;
+            : e.tagName === 'SELECT'
+              ? dom.HTMLSelectElement.prototype
+              : dom.HTMLInputElement.prototype;
         Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, value);
-        e.dispatchEvent(new dom.Event('input', { bubbles: true }));
+        e.dispatchEvent(
+          new dom.Event(e.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }),
+        );
         await settle();
       });
     const submit = async (selector) =>
@@ -125,6 +129,17 @@ test('account website: buyer security summary, admin password settings, registra
       });
       await wait(check);
     };
+    // "Lupa kata sandi" opens on WhatsApp; the email form is one tap away.
+    const openEmailRecovery = async () => {
+      await route('/forgot-password', () => container.querySelector('.auth-method-switch'));
+      await act(async () => {
+        [...container.querySelectorAll('.auth-method-switch button')]
+          .find((button) => button.textContent === 'Email')
+          .click();
+        await settle();
+      });
+      await wait(() => container.querySelector('#recovery-email'));
+    };
     const mailToken = () => api.testMailbox.at(-1).text.match(/token=([A-Za-z0-9_-]+)/)[1];
     await act(async () => {
       root.render(createElement(App));
@@ -134,10 +149,19 @@ test('account website: buyer security summary, admin password settings, registra
     assert.equal(container.querySelector('.account-trigger-name').textContent, 'Guest');
     await fill('#auth-name', 'Pembeli Website');
     await fill('#auth-phone', '081234560014');
+    assert.equal(
+      container.querySelector('#auth-email'),
+      null,
+      'email disembunyikan sampai diminta',
+    );
+    await act(async () => {
+      container.querySelector('.auth-add-email').click();
+      await settle();
+    });
     await fill('#auth-email', 'website@fixture.test');
-    await fill('#auth-address', 'Alamat pengujian website lengkap');
+    await fill('#auth-jalan', 'Alamat pengujian website lengkap');
+    await fill('#auth-desa', '19.02.01.1001');
     await fill('#auth-password', 'registration-password');
-    await fill('#auth-confirmPassword', 'registration-password');
     await submit('.auth-card form');
     await wait(() => container.querySelector('.auth-submit-notice'));
     assert.ok(container.querySelector('.auth-registration-result a[href="#/login"]'));
@@ -151,7 +175,7 @@ test('account website: buyer security summary, admin password settings, registra
     assert.equal(cookie, '');
     assert.match(container.textContent, /Admin atau Pemilik akan memeriksa pendaftaran/);
     assert.ok(container.querySelector('.auth-registration-help button'));
-    assert.match(container.textContent, /Verifikasi email dapat dilakukan sambil menunggu/);
+    assert.match(container.textContent, /Admin atau Pemilik akan memeriksa pendaftaran Anda/);
     const pendingCustomer = api.db
       .prepare('SELECT id FROM users WHERE email=?')
       .get('website@fixture.test');
@@ -208,7 +232,12 @@ test('account website: buyer security summary, admin password settings, registra
     await submit('.auth-card form');
     await wait(() => dom.location.hash === '#/');
     await route('/akun', () => container.querySelector('#account-tab-security'));
-    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli Website');
+    // Every role shows the same thing in the header: the first name, full name on hover.
+    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli');
+    assert.equal(
+      container.querySelector('.account-trigger-name').getAttribute('title'),
+      'Pembeli Website',
+    );
     const accountCenter = container.querySelector('.account-premium');
     assert.ok(accountCenter, 'Premium Account Center is visible for signed-in accounts');
     assert.match(
@@ -243,6 +272,30 @@ test('account website: buyer security summary, admin password settings, registra
     await route('/akun/alamat', () => container.querySelector('#account-panel-address'));
     assert.equal(container.querySelector('#account-panel-address').hidden, false);
     assert.equal(container.querySelector('#account-panel-profile').hidden, true);
+    {
+      const panel = container.querySelector('#account-panel-address');
+      const label = panel.querySelector('label[for="account-store-name"]');
+      // The field only names the address in "Kirim ke"; it is not a store name on invoices.
+      assert.equal(label.textContent, 'Label alamat (opsional)');
+      assert.ok(!/Nama toko/.test(panel.textContent), 'no "Nama toko" wording on the page');
+      const fields = [...panel.querySelectorAll('.account-field input, .account-field select')];
+      assert.equal(
+        fields.at(-1).id,
+        'account-store-name',
+        'the optional label comes after the address it names',
+      );
+      const presets = [...panel.querySelectorAll('.account-label-presets button')];
+      assert.deepEqual(
+        presets.map((button) => button.textContent),
+        ['Rumah', 'Toko', 'Gudang', 'Kantor'],
+      );
+      await act(async () => {
+        presets[2].click();
+        await settle();
+      });
+      assert.equal(panel.querySelector('#account-store-name').value, 'Gudang');
+      assert.equal(presets[2].getAttribute('aria-pressed'), 'true');
+    }
     assert.equal(container.querySelector('.account-mobile-hub'), null);
     assert.ok(container.querySelector('.account-mobile-page-header a[href="#/akun"]'));
     assert.equal(
@@ -254,9 +307,14 @@ test('account website: buyer security summary, admin password settings, registra
     assert.ok(accountCenter.querySelector('.account-premium-profile-main'));
     assert.ok(accountCenter.querySelector('.account-premium-profile-side'));
     assert.equal(
-      container.querySelectorAll('.account-premium-shortcuts .account-premium-shortcut').length,
-      3,
-      'Quick links are rendered after the account workspace, at full page width',
+      container.querySelector('.account-premium-shortcuts'),
+      null,
+      'Pesanan, Favorit, dan Kalender cukup ada di menu samping, tanpa kartu ganda di bawah',
+    );
+    assert.equal(
+      container.querySelector('.account-premium-role-card'),
+      null,
+      'Jenis akun tidak diulang di kartu terpisah',
     );
     await act(async () => {
       container.querySelector('#account-tab-calendar').click();
@@ -357,7 +415,22 @@ test('account website: buyer security summary, admin password settings, registra
     await upload(
       new dom.File([Buffer.from(png.split(',')[1], 'base64')], 'profil.png', { type: 'image/png' }),
     );
+    // Choosing a photo opens the cropper first; nothing is saved until "Pakai foto".
+    await wait(() =>
+      dom.document.querySelector('.photo-crop-dialog .shop-primary:not([disabled])'),
+    );
+    assert.equal(requests.filter((x) => x.path === '/api/profile/photo').length, 0);
+    assert.ok(dom.document.querySelector('.photo-crop-frame--circle'), 'round avatar guide');
+    await act(async () => {
+      dom.document.querySelector('.photo-crop-dialog .shop-primary').click();
+      await settle();
+    });
     await wait(() => container.querySelector('.account-trigger img'));
+    assert.equal(
+      dom.document.querySelector('.photo-crop-dialog'),
+      null,
+      'cropper closes after saving',
+    );
     assert.equal(container.querySelector('.account-trigger img').getAttribute('src'), png);
     assert.equal(container.querySelector('.account-page-avatar img').getAttribute('src'), png);
     assert.equal(container.querySelector('.account-avatar-large img').getAttribute('src'), png);
@@ -370,11 +443,9 @@ test('account website: buyer security summary, admin password settings, registra
       /Email sudah dikonfirmasi/,
     );
     const buyerSecurity = container.querySelector('#account-panel-security');
-    assert.ok(buyerSecurity.querySelector('[aria-label="Informasi kata sandi"]'));
-    assert.match(buyerSecurity.textContent, /Kata sandi tidak ditampilkan/);
-    assert.equal(buyerSecurity.querySelector('form'), null);
-    assert.equal(buyerSecurity.querySelector('input[type=password]'), null);
-    assert.equal(buyerSecurity.querySelector('a[href="#/forgot-password"]'), null);
+    // Buyers change their own password too (e.g. after a temporary one from the owner).
+    assert.ok(buyerSecurity.querySelector('form input[autocomplete="current-password"]'));
+    assert.ok(buyerSecurity.querySelector('a[href="#/forgot-password"]'));
     assert.equal(requests.filter((x) => x.path === '/api/auth/change-password').length, 0);
 
     // Reload the account after granting the fixture admin access; a buyer never gets the form.
@@ -415,7 +486,7 @@ test('account website: buyer security summary, admin password settings, registra
       await settle();
     });
     await wait(() => !container.querySelector('.account-trigger img'));
-    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli Website');
+    assert.equal(container.querySelector('.account-trigger-name').textContent, 'Pembeli');
     await act(async () => {
       container.querySelector('#account-tab-security').click();
       await settle();
@@ -439,7 +510,7 @@ test('account website: buyer security summary, admin password settings, registra
     assert.equal(api.db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);
     // Several resend paths were exercised above; keep the real per-hour email limit in place.
     time += 3600001;
-    await route('/forgot-password', () => container.querySelector('#recovery-email'));
+    await openEmailRecovery();
     await wait(() => !container.querySelector('fieldset').disabled);
     await fill('#recovery-email', 'website@fixture.test');
     await submit('.auth-card form');
@@ -481,7 +552,7 @@ test('account website: buyer security summary, admin password settings, registra
     await wait(() => container.querySelector('#verification-email'));
     assert.equal(container.querySelector('#recovery-password'), null);
     emailReady = false;
-    await route('/forgot-password', () => container.querySelector('#recovery-email'));
+    await openEmailRecovery();
     await wait(() => container.textContent.includes('Layanan email toko belum diaktifkan'));
     assert.equal(container.querySelector('.auth-card fieldset').disabled, true);
   } finally {

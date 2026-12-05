@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import CategoryIcon from '../components/shop/CategoryIcon';
 import { useShop } from '../state/useShop';
 import {
@@ -17,6 +16,10 @@ import SupplierSection from '../components/shop/SupplierSection';
 import CategoryShortcuts from '../components/shop/CategoryShortcuts';
 import FeaturedProducts from '../components/shop/FeaturedProducts';
 import B2BHomeExperience from '../components/shop/B2BHomeExperience';
+import NewHome from '../components/shop/NewHome';
+import useCompany from '../state/useCompany';
+import { productVariants } from '../data/products';
+import { promotionOf, usePromotions } from '../data/promotionStore';
 import CatalogSearchDropdown from '../components/shop/CatalogSearchDropdown';
 import SupplierBrandsPage from './SupplierBrandsPage';
 import { brandsForSupplier } from '../data/catalogMasters';
@@ -25,15 +28,19 @@ import './Home.css';
 import './StorefrontDesign2.css';
 import './StorefrontFeatureRail.css';
 import './HomeMobile.css';
+import './StorefrontHomeRefresh.css';
 
 export default function Home({ catalog = null }) {
   const { addItem, favoriteIds, toggleFavorite, shared, setCartMode } = useShop();
+  // Pengaturan perusahaan → Tampilan beranda. Off (the default) keeps the classic home.
+  const newHome = useCompany().profile.newHome === true;
+  const promotions = usePromotions();
   const b2bHome =
     !catalog && shared?.status === 'ready' && ['sales', 'buyer', 'owner'].includes(shared.role);
   const buyerDashboard = b2bHome && ['buyer', 'owner'].includes(shared.role);
+  // Store roles get their own home: buyers a storefront dashboard, Sales the visit schedule.
+  const salesHome = b2bHome && shared.role === 'sales';
   const personalHome = !catalog && !b2bHome;
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [storeDirectory, setStoreDirectory] = useState(false);
   if (!catalog && shared?.enabled && shared.status === 'loading')
     return (
       <div className="home-container" role="status">
@@ -93,24 +100,18 @@ export default function Home({ catalog = null }) {
           'home-container home-landing' +
           (b2bHome ? ' home-landing--role' : '') +
           (buyerDashboard ? ' home-landing--buyer-dashboard' : '') +
-          (personalHome ? ' home-landing--personal' : '') +
-          (storeDirectory && b2bHome && shared?.role === 'sales' ? ' is-store-directory' : '')
+          (salesHome ? ' home-landing--sales' : '') +
+          (personalHome ? ' home-landing--personal' : '')
         }
       >
-        {buyerDashboard ? (
+        {newHome && !salesHome ? (
+          <NewHome />
+        ) : buyerDashboard || salesHome ? (
           <B2BHomeExperience shared={shared} onCartMode={setCartMode} />
         ) : (
           <>
             <div className="home-feature-rail" aria-label="Banner dan pilihan promo BAM">
-              {b2bHome ? (
-                <B2BHomeExperience
-                  shared={shared}
-                  onCartMode={setCartMode}
-                  onDirectoryChange={setStoreDirectory}
-                />
-              ) : (
-                <PromoCarousel />
-              )}
+              <PromoCarousel />
               <VerticalPromoPanel personal={personalHome} />
             </div>
             <div
@@ -120,7 +121,7 @@ export default function Home({ catalog = null }) {
               <CategoryShortcuts compact />
               <SupplierSection compact />
             </div>
-            {!personalHome && <PromotionSection />}
+            <PromotionSection />
             <FeaturedProducts personal={personalHome} />
           </>
         )}
@@ -140,24 +141,30 @@ export default function Home({ catalog = null }) {
     brandId: catalog.brandId || '',
     categoryId: category?.id || '',
     subcategoryId: sub?.id || '',
-    sort: ['low', 'high'].includes(catalog.sort) ? catalog.sort : 'popular',
+    // No price sorting on the storefront (owner's request); old ?urut= links still open.
+    sort: 'popular',
+    promo: newHome && catalog.promo === true,
   };
   const href = (next = {}) => catalogHref({ ...scopes, ...next });
   const setFilter = (next) => {
     window.location.assign(href(next));
   };
   const resetHref = catalogHref({ query, sort: scopes.sort });
-  const visible = filterCatalogProducts(scopes);
+  const promoActive = scopes.promo;
+  // "Sedang promo": products with a running promotion on any of their sizes.
+  const onPromo = (product) =>
+    productVariants(product.id).some((variant) => promotionOf(variant.id, promotions));
+  const filtered = (options) =>
+    options.promo ? filterCatalogProducts(options).filter(onPromo) : filterCatalogProducts(options);
+  const visible = filtered(scopes);
   const title = query
     ? `Hasil pencarian “${query}”`
     : brand?.name || supplier?.name || sub?.name || category?.name || 'Semua produk';
-  const count = (next) => filterCatalogProducts({ ...scopes, ...next }).length;
+  const count = (next) => filtered({ ...scopes, ...next }).length;
+  // Category and subcategory already show in the Kategori dropdown and the pills; chips are
+  // only for supplier and brand, which come from links and have no control on this page.
   const chips = [
     ...(supplier ? [{ id: 'supplier', name: supplier.name, next: { supplierId: '' } }] : []),
-    ...(category
-      ? [{ id: 'category', name: category.name, next: { categoryId: '', subcategoryId: '' } }]
-      : []),
-    ...(sub ? [{ id: 'sub', name: sub.name, next: { subcategoryId: '' } }] : []),
     ...(brand ? [{ id: 'brand', name: brand.name, next: { brandId: '' } }] : []),
   ];
   return (
@@ -217,36 +224,26 @@ export default function Home({ catalog = null }) {
           </nav>
         )}
         <div className="category-layout">
-          <aside
-            className={'category-filter' + (filterOpen ? ' is-expanded' : '')}
-            aria-label="Filter produk"
-          >
-            <h2 className="supplier-filter-desktop-title">Filter produk</h2>
-            <div className="supplier-filter-mobile-header">
-              <button
-                type="button"
-                className="supplier-filter-toggle"
-                aria-expanded={filterOpen}
-                aria-controls="catalog-filter-options"
-                onClick={() => setFilterOpen((value) => !value)}
-              >
-                <span>Filter & Urutkan</span>
-                <span className="supplier-filter-toggle-action">
-                  {filterOpen ? 'Tutup' : 'Ubah'}
-                </span>
-                <span aria-hidden="true">⌄</span>
-              </button>
-              <div className="supplier-filter-summary">
-                {chips.length
-                  ? chips.map((chip) => chip.name).join(' · ')
-                  : 'Semua kategori dan pemasok'}
-              </div>
-            </div>
-            <div className="filter-group" id="catalog-filter-options">
+          <div className="category-results">
+            <div className="catalog-toolbar">
+              <p role="status">
+                <strong>{visible.length}</strong> produk ditemukan
+              </p>
+              {newHome && (
+                <a
+                  className="nh-promo-filter"
+                  href={href({ promo: !promoActive })}
+                  aria-current={promoActive ? 'true' : undefined}
+                >
+                  Sedang promo{promoActive ? ' ×' : ''}
+                </a>
+              )}
+              {/* One simple choice instead of a filter panel and price sorting. */}
               <CatalogSearchDropdown
                 label="Kategori"
                 value={category?.id || ''}
-                placeholder="Cari kategori..."
+                compact
+                searchable={false}
                 options={[
                   {
                     id: '',
@@ -262,94 +259,6 @@ export default function Home({ catalog = null }) {
                   })),
                 ]}
                 onChange={(categoryId) => setFilter({ categoryId, subcategoryId: '' })}
-              />
-              {category && (
-                <CatalogSearchDropdown
-                  label="Subkategori"
-                  value={sub?.id || ''}
-                  placeholder="Cari subkategori..."
-                  options={[
-                    {
-                      id: '',
-                      name: 'Semua subkategori',
-                      icon: '▦',
-                      count: count({ subcategoryId: '' }),
-                    },
-                    ...category.children.map((item) => ({
-                      id: item.id,
-                      name: item.name,
-                      icon: <CategoryIcon category={category} />,
-                      count: count({ subcategoryId: item.id }),
-                    })),
-                  ]}
-                  onChange={(subcategoryId) => setFilter({ subcategoryId })}
-                />
-              )}
-              <CatalogSearchDropdown
-                label="PT pemasok"
-                value={supplier?.id || ''}
-                placeholder="Cari pemasok..."
-                options={[
-                  {
-                    id: '',
-                    name: 'Semua pemasok',
-                    icon: '▦',
-                    count: count({ supplierId: '', brandId: '' }),
-                  },
-                  ...suppliers.map((item) => ({
-                    id: item.id,
-                    name: item.name,
-                    icon: '▣',
-                    count: count({ supplierId: item.id, brandId: '' }),
-                  })),
-                ]}
-                onChange={(nextSupplier) => {
-                  const keepBrand = availableBrands(nextSupplier).some(
-                    (item) => item.id === scopes.brandId,
-                  );
-                  setFilter({
-                    supplierId: nextSupplier,
-                    brandId: keepBrand ? scopes.brandId : '',
-                  });
-                }}
-              />
-              <CatalogSearchDropdown
-                label="Merek"
-                value={brand?.id || ''}
-                placeholder="Cari merek..."
-                options={[
-                  { id: '', name: 'Semua merek', icon: '✦', count: count({ brandId: '' }) },
-                  ...brands.map((item) => ({
-                    id: item.id,
-                    name: item.name,
-                    icon: item.name.slice(0, 2).toUpperCase(),
-                    count: count({ brandId: item.id }),
-                  })),
-                ]}
-                onChange={(brandId) => setFilter({ brandId })}
-              />
-              <a className="catalog-clear-filters" href={resetHref}>
-                Hapus seluruh filter
-              </a>
-            </div>
-          </aside>
-          <div className="category-results">
-            <div className="catalog-toolbar">
-              <p role="status">
-                <strong>{visible.length}</strong> produk ditemukan
-              </p>
-              <CatalogSearchDropdown
-                label="Urutkan"
-                value={scopes.sort}
-                compact
-                searchable={false}
-                showCounts={false}
-                options={[
-                  { id: 'popular', name: 'Pilihan katalog', icon: '✦' },
-                  { id: 'low', name: 'Harga terendah', icon: '↑' },
-                  { id: 'high', name: 'Harga tertinggi', icon: '↓' },
-                ]}
-                onChange={(sort) => setFilter({ sort })}
               />
             </div>
             {!!chips.length && (

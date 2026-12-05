@@ -38,8 +38,22 @@ const pageFilter = (params) => {
   const page = Number(params.get('page') || 1);
   if (query.length > 200 || !Number.isSafeInteger(page) || page < 1 || page > 100000)
     fail('Pencarian atau halaman tidak valid.');
-  return { query, page, pageSize: 25 };
+  // Optional visit date (YYYY-MM-DD): only stores whose fixed schedule falls on that day.
+  const date = params.get('date') || '';
+  if (date && !isIsoDate(date)) fail('Tanggal kunjungan tidak valid.');
+  return { query, page, pageSize: 25, date };
 };
+export const PHONE_REGISTERED =
+  'Nomor ini sudah terdaftar di BAM. Minta Owner menautkan akun tersebut ke toko lewat Admin → Toko & Sales.';
+const isIsoDate = (date) =>
+  /^20\d{2}-\d{2}-\d{2}$/.test(date) &&
+  Number.isFinite(Date.parse(date + 'T00:00:00Z')) &&
+  new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) === date;
+// A store is due on a date when it is on or after the schedule's anchor (always on the
+// schedule's weekday) and a whole number of cycles (7 or 14 days) away from it.
+const DUE_ON_DATE = `EXISTS(SELECT 1 FROM b2b_delivery_schedules d WHERE d.store_id=s.id
+  AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) >= 0
+  AND CAST(julianday(?)-julianday(d.anchor_date) AS INTEGER) % (d.interval_weeks*7) = 0)`;
 
 const validSchedule = (value) => {
   const day = value?.weekday;
@@ -189,7 +203,7 @@ export class B2BStoreRepository {
     return (
       this.db
         .prepare(
-          `SELECT u.id,u.name,u.email,
+          `SELECT u.id,u.name,COALESCE(u.email,'') AS email,
       CASE WHEN access.disabled_at IS NULL AND COALESCE(approval.status,'approved')='approved'
       THEN 1 ELSE 0 END AS active
       FROM b2b_store_owners link JOIN users u ON u.id=link.user_id
@@ -343,8 +357,9 @@ export class B2BStoreRepository {
         owner: this.storeOwner(row.id),
       }));
   }
-  page(actor, params) {
-    const { query, page: requestedPage, pageSize } = pageFilter(params);
+  /** Which stores an actor may list: members/assigned Sales, or all for staff (optionally
+   * narrowed to one Sales for the Owner/Admin preview). Shared by the list and the summary. */
+  storeScope(actor, params) {
     const where = ['s.active=1'];
     const args = [];
     if (actor.role !== 'admin') {
@@ -352,9 +367,29 @@ export class B2BStoreRepository {
         OR EXISTS(SELECT 1 FROM b2b_sales_assignments a WHERE a.store_id=s.id AND a.sales_user_id=?))`);
       args.push(Number(this.isSales(actor.id)), actor.id, actor.id);
     }
+    // Owner/Admin preview of one Sales: the same stores and visit days that Sales sees.
+    const salesId = params.get('sales') || '';
+    if (salesId) {
+      this.requireStaff(actor);
+      if (salesId.length > 200 || !this.isSales(salesId))
+        fail('Sales tidak ditemukan.', 404, 'sales_not_found');
+      where.push(
+        'EXISTS(SELECT 1 FROM b2b_sales_assignments a WHERE a.store_id=s.id AND a.sales_user_id=?)',
+      );
+      args.push(salesId);
+    }
+    return { where, args };
+  }
+  page(actor, params) {
+    const { query, page: requestedPage, pageSize, date } = pageFilter(params);
+    const { where, args } = this.storeScope(actor, params);
     if (query) {
       where.push("instr(lower(s.store_name||' '||s.store_code||' '||s.phone),?)>0");
       args.push(query);
+    }
+    if (date) {
+      where.push(DUE_ON_DATE);
+      args.push(date, date);
     }
     const from = 'FROM b2b_stores s WHERE ' + where.join(' AND ');
     const total = this.db.prepare('SELECT COUNT(*) AS n ' + from).get(...args).n;
@@ -372,6 +407,7 @@ export class B2BStoreRepository {
         ...row,
         deliverySchedule: this.schedule(row.id),
         owner: this.storeOwner(row.id),
+        ...(date ? { visit: this.visitCart(row.id, date) } : {}),
       })),
       total,
       page,
@@ -380,10 +416,44 @@ export class B2BStoreRepository {
       role: this.role(actor),
     };
   }
+  /** Seven visit days from `from`: stores due each day and how many already have a cart
+   * with items (or one already locked or finalized). One request for all day tabs. */
+  visitSummary(actor, params) {
+    const from = params.get('from') || '';
+    if (!isIsoDate(from)) fail('Tanggal kunjungan tidak valid.');
+    const { where, args } = this.storeScope(actor, params);
+    const statement = this.db.prepare(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(EXISTS(SELECT 1 FROM cart_cycles c
+        WHERE c.store_id=s.id AND c.delivery_date=?
+        AND (c.status<>'open' OR EXISTS(SELECT 1 FROM cart_items i WHERE i.cart_id=c.id)))),0) AS filled
+      FROM b2b_stores s WHERE ${[...where, DUE_ON_DATE].join(' AND ')}`,
+    );
+    const start = Date.parse(from + 'T00:00:00Z');
+    return {
+      days: Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(start + index * 86400000).toISOString().slice(0, 10);
+        const row = statement.get(date, ...args, date, date);
+        return { date, total: row.total, filled: row.filled };
+      }),
+    };
+  }
+  /** The shared cart of one store for a visit day: empty, open, locked or finalized. */
+  visitCart(storeId, date) {
+    const row = this.db
+      .prepare(
+        `SELECT c.status,COUNT(i.product_id) AS products,COALESCE(SUM(i.quantity),0) AS packages
+        FROM cart_cycles c LEFT JOIN cart_items i ON i.cart_id=c.id
+        WHERE c.store_id=? AND c.delivery_date=? GROUP BY c.id`,
+      )
+      .get(storeId, date);
+    if (!row || (row.status === 'open' && !row.products))
+      return { status: 'empty', products: 0, packages: 0 };
+    return { status: row.status, products: row.products, packages: row.packages };
+  }
   details(actor, storeId) {
     this.requireStaff(actor);
     const store = this.store(storeId);
-    const accountFields = `u.id,u.name,u.email,
+    const accountFields = `u.id,u.name,COALESCE(u.email,'') AS email,
       CASE WHEN access.disabled_at IS NULL AND COALESCE(approval.status,'approved')='approved'
       THEN 1 ELSE 0 END AS active`;
     const joins = `JOIN users u ON u.id=link.user_id
@@ -428,13 +498,13 @@ export class B2BStoreRepository {
       AND COALESCE(approval.status,'approved')='approved'
       AND NOT EXISTS(SELECT 1 FROM b2b_sales_agents a WHERE a.user_id=u.id)
       ${ownerFilter}
-      AND instr(lower(u.name||' '||u.email),?)>0`;
+      AND instr(lower(u.name||' '||COALESCE(u.email,'')),?)>0`;
     const total = this.db.prepare('SELECT COUNT(*) AS n ' + from).get(query).n;
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(requestedPage, pages);
     const users = this.db
       .prepare(
-        `SELECT u.id,u.name,u.email,
+        `SELECT u.id,u.name,COALESCE(u.email,'') AS email,
       (SELECT COUNT(*) FROM b2b_store_members m WHERE m.user_id=u.id) AS memberStores,
       (SELECT COUNT(*) FROM b2b_store_owners o WHERE o.user_id=u.id) AS ownedStores,
       CASE WHEN EXISTS(SELECT 1 FROM auth_account_state v WHERE v.user_id=u.id AND v.verified_at IS NOT NULL)
@@ -486,6 +556,73 @@ export class B2BStoreRepository {
         this.linkStoreOwner(actor, id, ownerUserId);
         this.record(actor, 'store_owner_assigned', id, ownerUserId);
       }
+      return this.store(id);
+    });
+  }
+  /**
+   * A Sales registers a new store with its owner's buyer account, in one transaction:
+   * the account (approved at once, approved by this Sales), the store at the same address,
+   * the owner link and the assignment to this Sales. The Owner sets the schedule later.
+   * The caller has already confirmed the Sales password and hashed the owner's password.
+   */
+  registerBySales(actor, body, account) {
+    if (!this.isSales(actor.id))
+      fail('Hanya Sales yang dapat mendaftarkan toko dari sini.', 403, 'forbidden');
+    validUser(this.db, actor.id);
+    const name = required(body?.storeName, 'Nama toko', 2, 100);
+    const phone = phoneNumber(account.phone);
+    const address = required(account.address, 'Alamat toko', 10, 500);
+    return this.transaction(() => {
+      // One person, one account: refuse a number already used to log in, kept as another
+      // account's WhatsApp contact (older email accounts), or set on an existing store.
+      // The message never names that account or store; the Owner links them instead.
+      const taken = this.db
+        .prepare(
+          `SELECT 1 FROM phone_login_numbers WHERE phone=?
+          UNION ALL SELECT 1 FROM user_contact_phones WHERE phone=?
+          UNION ALL SELECT 1 FROM b2b_stores WHERE phone=? AND active=1 LIMIT 1`,
+        )
+        .get(phone, phone, phone);
+      if (taken) fail(PHONE_REGISTERED, 409, 'phone_registered');
+      const userId = randomUUID();
+      const now = this.now();
+      this.db
+        .prepare("INSERT INTO users VALUES(?,?,?,?,?,?,'user')")
+        .run(
+          userId,
+          account.name,
+          null,
+          address,
+          account.passwordHash,
+          new Date(now).toISOString(),
+        );
+      this.db
+        .prepare(
+          "INSERT INTO account_approvals(user_id,status,decided_by,decided_at) VALUES(?,'approved',?,?)",
+        )
+        .run(userId, actor.id, now);
+      this.db
+        .prepare('INSERT INTO user_addresses(user_id,street,village_code) VALUES(?,?,?)')
+        .run(userId, account.street, account.villageCode);
+      // Throws phone_unavailable (409) when the number already logs in to another account;
+      // the whole registration then rolls back.
+      account.claimPhone(userId, account.phone);
+      const codeNumber = Number(
+        this.db.prepare('INSERT INTO b2b_store_sequences DEFAULT VALUES').run().lastInsertRowid,
+      );
+      const id = randomUUID();
+      this.db
+        .prepare(
+          'INSERT INTO b2b_stores(id,store_code,store_name,phone,address,created_by,created_at) VALUES(?,?,?,?,?,?,?)',
+        )
+        .run(id, 'TKB-' + String(codeNumber).padStart(6, '0'), name, phone, address, actor.id, now);
+      this.linkStoreOwner(actor, id, userId);
+      this.db
+        .prepare(
+          'INSERT INTO b2b_sales_assignments(store_id,sales_user_id,assigned_by,assigned_at) VALUES(?,?,?,?)',
+        )
+        .run(id, actor.id, actor.id, now);
+      this.record(actor, 'store_registered_by_sales', id, userId);
       return this.store(id);
     });
   }
@@ -606,7 +743,7 @@ export class B2BStoreRepository {
     this.requireStaff(actor);
     return this.db
       .prepare(
-        `SELECT u.id,u.name,u.email,COUNT(a.store_id) AS assignedStores
+        `SELECT u.id,u.name,COALESCE(u.email,'') AS email,COUNT(a.store_id) AS assignedStores
       FROM b2b_sales_agents s JOIN users u ON u.id=s.user_id
       LEFT JOIN account_access access ON access.user_id=u.id
       LEFT JOIN account_approvals approval ON approval.user_id=u.id

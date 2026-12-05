@@ -152,29 +152,40 @@ test('admin menambah beberapa foto, memilih foto utama, menghapus dan menyimpan;
     assert.match(container.querySelector('[role="alert"]').textContent, /tidak dapat dibaca/);
     assert.equal(container.querySelectorAll('.admin-photo-item').length, 2);
     await upload([
-      new dom.File([new Uint8Array(1024 * 1024 + 1)], 'large.png', { type: 'image/png' }),
+      new dom.File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }),
     ]);
-    assert.match(container.querySelector('[role="alert"]').textContent, /maksimal 1 MB/);
+    assert.match(container.querySelector('[role="alert"]').textContent, /maksimal 5 MB/);
     await upload(Array.from({ length: 7 }, (_, index) => file(index + 3)));
     assert.match(container.querySelector('[role="alert"]').textContent, /Maksimal 8/);
     assert.equal(container.querySelectorAll('.admin-photo-item').length, 2);
     await click(container.querySelector('button[aria-label="Jadikan foto 2 sebagai foto utama"]'));
     assert.equal(container.querySelector('.admin-form-preview img').src, sources[1]);
+    // Confirming the saved photos hashes them (Web Crypto), which finishes after the click.
+    const waitForSaves = async (count) => {
+      for (let turn = 0; turn < 200 && saved < count; turn++)
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+      assert.equal(saved, count);
+    };
     await click(button('Simpan produk'));
-    assert.equal(saved, 1);
+    await waitForSaves(1);
     await store.initializeCatalog(transport);
+    // Stored photos come back as URLs; compare the bytes behind them.
+    const inline = (src) =>
+      api.catalog.withInlinePhotos({
+        edits: [{ image: new URL(src, 'http://localhost').pathname }],
+      }).edits[0].image;
     await renderForm('reloaded');
     assert.equal(container.querySelectorAll('.admin-photo-item').length, 2);
-    assert.equal(container.querySelector('.admin-form-preview img').src, sources[1]);
+    assert.equal(inline(container.querySelector('.admin-form-preview img').src), sources[1]);
     let product = catalog.products.find((entry) => entry.id === 'snack-pedas');
     await act(async () => root.render(createElement(Gallery, { product })));
     assert.equal(container.querySelectorAll('.gallery-thumbnail').length, 2);
     assert.ok(!container.querySelector('.gallery-caption'));
     assert.ok(!container.querySelector('.gallery-thumbnail-label'));
     assert.ok(!/Depan|Belakang|Samping|Detail/.test(container.textContent));
-    assert.equal(container.querySelector('.detail-image img').src, sources[1]);
+    assert.equal(inline(container.querySelector('.detail-image img').src), sources[1]);
     await click(container.querySelectorAll('.gallery-thumbnail')[1]);
-    assert.equal(container.querySelector('.detail-image img').src, sources[0]);
+    assert.equal(inline(container.querySelector('.detail-image img').src), sources[0]);
     assert.equal(
       container.querySelectorAll('.gallery-thumbnail')[1].getAttribute('aria-pressed'),
       'true',
@@ -191,9 +202,9 @@ test('admin menambah beberapa foto, memilih foto utama, menghapus dan menyimpan;
     assert.ok(container.querySelector('.detail-image .bam-product-fallback'));
     await renderForm('remove');
     await click(container.querySelector('button[aria-label="Hapus foto 1"]'));
-    assert.equal(container.querySelector('.admin-form-preview img').src, sources[0]);
+    assert.equal(inline(container.querySelector('.admin-form-preview img').src), sources[0]);
     await click(button('Simpan produk'));
-    assert.equal(saved, 2);
+    await waitForSaves(2);
     await store.initializeCatalog(transport);
     product = catalog.products.find((entry) => entry.id === 'snack-pedas');
     await act(async () => root.render(createElement(Gallery, { product })));
@@ -204,7 +215,7 @@ test('admin menambah beberapa foto, memilih foto utama, menghapus dan menyimpan;
     await renderForm('clear');
     await click(container.querySelector('button[aria-label="Hapus foto 1"]'));
     await click(button('Simpan produk'));
-    assert.equal(saved, 3);
+    await waitForSaves(3);
     await store.initializeCatalog(transport);
     product = catalog.products.find((entry) => entry.id === 'snack-pedas');
     assert.equal(product.image, '');

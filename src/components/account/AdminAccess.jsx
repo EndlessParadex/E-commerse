@@ -1,14 +1,24 @@
+import { useEffect } from 'react';
 import { useDelivery } from '../../state/useDelivery';
+import { canOpenAdmin, setCatalogStaffAdminMode, staffAccess } from '../../state/catalogStaff';
 
 export default function AdminAccess({ children }) {
   const { user, authLoading, authError } = useDelivery();
+  const staff = authLoading ? '' : staffAccess(user);
+  // Staff: Admin requests are marked (and changes outside their part stopped) from the
+  // first render, before any page starts loading. Turned off again when Admin closes.
+  setCatalogStaffAdminMode(staff);
+  useEffect(() => {
+    setCatalogStaffAdminMode(staff);
+    return () => setCatalogStaffAdminMode('');
+  }, [staff]);
   if (authLoading)
     return (
       <div className="shop-page" role="status">
         Memeriksa akses admin…
       </div>
     );
-  if (!user || user.role !== 'admin')
+  if (!canOpenAdmin(user))
     return (
       <div className="shop-page">
         <h1>{user ? 'Akses admin diperlukan' : 'Masuk sebagai admin'}</h1>

@@ -3,6 +3,8 @@ import AppErrorBoundary from './components/AppErrorBoundary';
 import { useEffect, useRef, useState, useSyncExternalStore, lazy, Suspense } from 'react';
 import useCompany from './state/useCompany';
 import Navbar from './components/layout/Navbar';
+import CartAddedPopup from './components/shop/CartAddedPopup';
+import { guardStoreImages } from './state/imageGuard';
 import Home from './pages/Home';
 import { parseCatalogRoute } from './data/catalog';
 import {
@@ -29,12 +31,15 @@ const CustomerDirectoryPage = lazy(() => import('./pages/CustomerDirectoryPage')
 const AccountRecoveryPage = lazy(() => import('./pages/AccountRecoveryPage'));
 import { subscribeCatalog, catalogRevision, initializeCatalog } from './data/adminStore';
 import AdminAccess from './components/account/AdminAccess';
+import GuestGate from './components/account/GuestGate';
+import CatalogAccess from './components/account/CatalogAccess';
 import StoreFooter from './components/layout/StoreFooter';
 import StoreInfoPage from './pages/StoreInfoPage';
 import PaymentPage from './pages/PaymentPage';
 import CatalogStatus from './components/shop/CatalogStatus';
 import { subscribeShopRoute, shopRouteSnapshot } from './state/shopNavigation';
 import './styles/storefront.css';
+import './styles/storeBackground.css';
 import './styles/workflow.css';
 
 const decodeId = (value) => {
@@ -77,7 +82,10 @@ function App() {
     '/admin/merek': 'brands',
     '/admin/kategori': 'categories',
     '/admin/ulasan': 'reviews',
+    '/admin/banner': 'banners',
+    '/admin/promo': 'promotions',
     '/admin/pesanan': 'orders',
+    '/admin/piutang': 'receivables',
     '/admin/antar': 'deliveries',
     '/admin/stok': 'stock',
     '/admin/perusahaan': 'company',
@@ -86,7 +94,9 @@ function App() {
     '/admin/persetujuan': 'approvals',
     '/admin/toko-sales': 'b2bStores',
     '/admin/keranjang': 'sharedCarts',
-  }[route];
+    '/admin/pratinjau-sales': 'salesPreview',
+    // A typed "#/admin/" (trailing slash) is the same page, not a 404.
+  }[route.length > 1 ? route.replace(/\/+$/, '') : route];
   const isAdmin = Boolean(adminView);
   const fastOrderRoute = isFastOrderRoute(route);
   const accountRoute = /^\/akun(?:\/(profil|alamat|keamanan|kalender|tampilan))?$/.exec(route);
@@ -121,6 +131,8 @@ function App() {
         brands: 'Admin · Merek',
         categories: 'Admin · Kategori',
         reviews: 'Admin · Ulasan Pembeli',
+        banners: 'Admin · Banner Beranda',
+        promotions: 'Admin · Promo',
         orders: 'Admin · Pesanan',
         deliveries: 'Admin · Daftar Antar',
         stock: 'Admin · Stok',
@@ -130,6 +142,7 @@ function App() {
         approvals: 'Admin · Persetujuan Akun',
         b2bStores: 'Admin · Toko & Sales',
         sharedCarts: 'Admin · Keranjang Bersama',
+        salesPreview: 'Admin · Pratinjau Sales',
       }[adminView]
     : recoveryMatch
       ? 'Pemulihan dan verifikasi akun'
@@ -144,12 +157,12 @@ function App() {
               : {
                   '/': 'Beranda',
                   '/pelanggan': 'Daftar Pembeli',
-                  '/pesanan': 'Pesanan Saya',
+                  '/pesanan': 'Pesanan saya',
                   '/keranjang': 'Keranjang',
                   '/checkout': 'Checkout',
                   '/notifikasi': 'Notifikasi',
-                  '/favorit': 'Favorit Saya',
-                  '/akun': 'Akun Saya',
+                  '/favorit': 'Favorit saya',
+                  '/akun': 'Akun saya',
                   '/order-cepat': 'Order Cepat',
                   '/akun/profil': 'Profil',
                   '/akun/alamat': 'Alamat Pengiriman',
@@ -176,6 +189,8 @@ function App() {
     }
   }, [route, title, restoreY, companyProfile.shortName]);
 
+  useEffect(() => (isAdmin ? undefined : guardStoreImages()), [isAdmin]);
+
   // Account recovery and help must remain reachable when catalog loading fails.
   const catalogIndependentRoute =
     Boolean(recoveryMatch || infoPage) || route === '/login' || route === '/daftar';
@@ -194,10 +209,7 @@ function App() {
       <WorkflowProvider>
         <ShopProvider>
           <AppearanceProvider>
-            {!isAdmin && <Navbar />}
-            {!isAdmin && !isAccountRoute && !fastOrderRoute && route !== '/keranjang' && (
-              <SharedCartBar />
-            )}
+            {/* First focus stop on every page, before the header and its search. */}
             <a
               className="skip-to-content"
               href="#main-content"
@@ -208,90 +220,109 @@ function App() {
             >
               Lewati ke isi halaman
             </a>
-            <main ref={contentRef} id="main-content" tabIndex={-1} className="page-main">
-              <Suspense
-                fallback={
-                  <div className="shop-page" role="status">
-                    Memuat halaman…
-                  </div>
-                }
-              >
-                {isAdmin ? (
-                  <Suspense fallback={<div role="status">Memuat ruang admin…</div>}>
-                    <AdminAccess>
-                      <AdminPage view={adminView} />
-                    </AdminAccess>
-                  </Suspense>
-                ) : route === '/pelanggan' ? (
-                  <Suspense
-                    fallback={
-                      <div className="shop-page" role="status">
-                        Memuat daftar pembeli…
-                      </div>
-                    }
-                  >
-                    <CustomerDirectoryPage />
-                  </Suspense>
-                ) : recoveryMatch ? (
-                  <AccountRecoveryPage
-                    mode={recoveryMatch[1]}
-                    route={route}
-                    key={recoveryMatch[1]}
-                  />
-                ) : infoPage ? (
-                  <StoreInfoPage page={infoPage} />
-                ) : route === '/pesanan' ? (
-                  <OrdersPage />
-                ) : route === '/keranjang' ? (
-                  <ShopPage type="cart" />
-                ) : fastOrderRoute ? (
-                  <FastOrderPage />
-                ) : route === '/checkout' ? (
-                  <CheckoutPage />
-                ) : route === '/notifikasi' ? (
-                  <ShopPage type="notifications" />
-                ) : route === '/favorit' ? (
-                  <FavoritesPage />
-                ) : isAccountRoute ? (
-                  <AccountPage key={route} section={accountSection} />
-                ) : route === '/login' ? (
-                  <AuthPage key="login" mode="login" />
-                ) : route === '/daftar' ? (
-                  <AuthPage key="register" mode="register" />
-                ) : paymentMatch ? (
-                  <PaymentPage orderId={decodeId(paymentMatch[1])} key={paymentMatch[1]} />
-                ) : orderMatch ? (
-                  <OrderConfirmationPage orderId={decodeId(orderMatch[1])} key={orderMatch[1]} />
-                ) : productMatch ? (
-                  <ProductDetailPage
-                    productId={decodeId(productMatch[1])}
-                    returnTo={productReturnTo}
-                    key={productMatch[1]}
-                  />
-                ) : catalog && catalog.kind !== 'invalid' ? (
-                  <Home key={catalogNavigationKey(route)} catalog={catalog} />
-                ) : route === '/' ? (
-                  <Home />
-                ) : (
-                  <section className="shop-page not-found-page">
-                    <p className="not-found-code" aria-hidden="true">
-                      404
-                    </p>
-                    <h1>Halaman tidak ditemukan</h1>
-                    <p>Tautan mungkin salah ketik atau halamannya sudah dipindahkan.</p>
-                    <div className="not-found-actions">
-                      <a className="shop-primary" href="#/">
-                        Kembali ke beranda
-                      </a>
-                      <a className="not-found-secondary" href="#/cari?q=">
-                        Lihat katalog
-                      </a>
+            {!isAdmin && <Navbar />}
+            {!isAdmin && !isAccountRoute && !fastOrderRoute && route !== '/keranjang' && (
+              <SharedCartBar />
+            )}
+            <main
+              ref={contentRef}
+              id="main-content"
+              tabIndex={-1}
+              className={isAdmin ? 'page-main' : 'page-main page-main--store'}
+            >
+              <CatalogAccess>
+                <Suspense
+                  fallback={
+                    <div className="shop-page" role="status">
+                      Memuat halaman…
                     </div>
-                  </section>
-                )}
-              </Suspense>
+                  }
+                >
+                  {isAdmin ? (
+                    <Suspense fallback={<div role="status">Memuat ruang admin…</div>}>
+                      <AdminAccess>
+                        <AdminPage view={adminView} />
+                      </AdminAccess>
+                    </Suspense>
+                  ) : (
+                    <GuestGate route={route}>
+                      {route === '/pelanggan' ? (
+                        <Suspense
+                          fallback={
+                            <div className="shop-page" role="status">
+                              Memuat daftar pembeli…
+                            </div>
+                          }
+                        >
+                          <CustomerDirectoryPage />
+                        </Suspense>
+                      ) : recoveryMatch ? (
+                        <AccountRecoveryPage
+                          mode={recoveryMatch[1]}
+                          route={route}
+                          key={recoveryMatch[1]}
+                        />
+                      ) : infoPage ? (
+                        <StoreInfoPage page={infoPage} />
+                      ) : route === '/pesanan' ? (
+                        <OrdersPage />
+                      ) : route === '/keranjang' ? (
+                        <ShopPage type="cart" />
+                      ) : fastOrderRoute ? (
+                        <FastOrderPage />
+                      ) : route === '/checkout' ? (
+                        <CheckoutPage />
+                      ) : route === '/notifikasi' ? (
+                        <ShopPage type="notifications" />
+                      ) : route === '/favorit' ? (
+                        <FavoritesPage />
+                      ) : isAccountRoute ? (
+                        <AccountPage key={route} section={accountSection} />
+                      ) : route === '/login' ? (
+                        <AuthPage key="login" mode="login" />
+                      ) : route === '/daftar' ? (
+                        <AuthPage key="register" mode="register" />
+                      ) : paymentMatch ? (
+                        <PaymentPage orderId={decodeId(paymentMatch[1])} key={paymentMatch[1]} />
+                      ) : orderMatch ? (
+                        <OrderConfirmationPage
+                          orderId={decodeId(orderMatch[1])}
+                          key={orderMatch[1]}
+                        />
+                      ) : productMatch ? (
+                        <ProductDetailPage
+                          productId={decodeId(productMatch[1])}
+                          returnTo={productReturnTo}
+                          key={productMatch[1]}
+                        />
+                      ) : catalog && catalog.kind !== 'invalid' ? (
+                        <Home key={catalogNavigationKey(route)} catalog={catalog} />
+                      ) : route === '/' ? (
+                        <Home />
+                      ) : (
+                        <section className="shop-page not-found-page">
+                          <p className="not-found-code" aria-hidden="true">
+                            404
+                          </p>
+                          <h1>Halaman tidak ditemukan</h1>
+                          <p>Tautan mungkin salah ketik atau halamannya sudah dipindahkan.</p>
+                          <div className="not-found-actions">
+                            <a className="shop-primary" href="#/">
+                              Kembali ke beranda
+                            </a>
+                            <a className="not-found-secondary" href="#/cari?q=">
+                              Lihat katalog
+                            </a>
+                          </div>
+                        </section>
+                      )}
+                    </GuestGate>
+                  )}
+                </Suspense>
+              </CatalogAccess>
             </main>
             {!isAdmin && <StoreFooter />}
+            {!isAdmin && <CartAddedPopup />}
           </AppearanceProvider>
         </ShopProvider>
       </WorkflowProvider>

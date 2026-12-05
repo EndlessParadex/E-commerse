@@ -236,7 +236,9 @@ test('frontend server: impor stok, checkout yang responsnya terputus, pembatalan
     assert.equal(container.querySelector('.detail-stock-remaining').textContent, '11 pack');
     assert.equal(container.querySelector('.detail-sold-count'), null);
     await click(container.querySelector('.detail-buy'));
-    assert.equal(dom.location.hash, '#/keranjang');
+    assert.equal(container.querySelectorAll('.detail-actions button').length, 1);
+    assert.match(container.querySelector('.detail-feedback').textContent, /Lihat keranjang/);
+    await navigate('/keranjang');
     await navigate('/checkout');
     assert.equal(container.querySelector('#checkout-whatsapp'), null);
     assert.equal(container.querySelector('[aria-labelledby="whatsapp-title"]'), null);
@@ -401,6 +403,21 @@ test('frontend server: impor stok, checkout yang responsnya terputus, pembatalan
     await fill('#payment-reference', 'BANK-BOB-001');
     await click(button('Simpan perubahan'));
     assert.equal(api.workflow.get({ id: 'bob', role: 'user' }, bobOrder.id).payment.status, 'paid');
+    await wait(() => button('Catat pengiriman'));
+    // Without drivers the dialog explains where to add them and cannot be saved.
+    const withDrivers = api.company.snapshot();
+    api.company.save({ ...withDrivers, profile: { ...withDrivers.profile, deliveryDrivers: '' } });
+    await mountAs('admin', '/admin/pesanan');
+    await wait(() => button('Catat pengiriman'));
+    await click(button('Catat pengiriman'));
+    assert.equal(button('Simpan perubahan').disabled, true);
+    assert.match(
+      container.querySelector('.bam-confirm-dialog').textContent,
+      /daftar sopir masih kosong/,
+    );
+    assert.ok(container.querySelector('.bam-confirm-dialog a[href="#/admin/perusahaan"]'));
+    api.company.save({ ...api.company.snapshot(), profile: withDrivers.profile });
+    await mountAs('admin', '/admin/pesanan');
     await wait(() => button('Catat pengiriman'));
     await click(button('Catat pengiriman'));
     assert.deepEqual(

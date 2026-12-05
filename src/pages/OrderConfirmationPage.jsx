@@ -14,6 +14,10 @@ import '../components/shop/OrderItem.css';
 import CancelOrderDialog from '../components/shop/CancelOrderDialog';
 import PaymentDetails from '../components/shop/PaymentDetails';
 import OrderReviews from '../components/shop/OrderReviews';
+import { shortOrderNumber } from '../data/orderListPresentation';
+import OrderFree from '../components/shop/OrderFree';
+import { orderUnits } from '../data/orderFree';
+import { displaySize } from '../data/sizeDisplay.js';
 
 export default function OrderConfirmationPage({ orderId }) {
   const { order, failed, loading, server, detailError } = useOrderDetail(orderId);
@@ -89,7 +93,8 @@ export default function OrderConfirmationPage({ orderId }) {
                           : 'Terima kasih, pesanan Anda diterima.'}
         </h1>
         <p>
-          Nomor pesanan <strong>{order.id}</strong> telah tercatat{' '}
+          Nomor pesanan <strong title={order.id}>{shortOrderNumber(order.id)}</strong> telah
+          tercatat{' '}
           {server
             ? order.b2b
               ? 'sebagai pesanan toko Anda.'
@@ -157,27 +162,29 @@ export default function OrderConfirmationPage({ orderId }) {
             </time>
           </div>
           <p className="confirmation-item-count">
-            {order.items.reduce((sum, item) => sum + item.quantity, 0)} kemasan ·{' '}
-            {order.items.length} pilihan produk/kemasan
+            {orderUnits(order)} kemasan · {order.items.length} pilihan produk/kemasan
           </p>
           <ul className="confirmation-items">
             {order.items.map((item) => {
               const display = orderItemPresentation(item);
               return (
                 <li key={item.id}>
-                  <div className={'confirmation-item-image ' + (display.product.color || '')}>
+                  <div className="confirmation-item-image">
                     <ProductImage product={display.product} variant="thumbnail" />
                   </div>
                   <div className="confirmation-item-copy">
                     {display.brand && <span className="order-item-brand">{display.brand}</span>}
                     <strong>{display.name}</strong>
                     <span className="order-item-size">
-                      {display.sizeLabel ? `Ukuran ${display.sizeLabel}` : 'Ukuran belum tercatat'}
+                      {display.sizeLabel
+                        ? `Ukuran ${displaySize(display.sizeLabel)}`
+                        : 'Ukuran belum tercatat'}
                     </span>
                     <PackagingSummary packaging={display.packaging} quantity={item.quantity} />
                     <span>
                       {item.quantity} × {rupiah(item.price)}
                     </span>
+                    <OrderFree item={item} />
                   </div>
                   <div className="confirmation-line-total">
                     <span>Subtotal barang</span>

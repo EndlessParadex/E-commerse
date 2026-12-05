@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import ProductImage from './ProductImage';
+import { announceCartAdd } from '../../state/cartFeedback';
 import StarRating from './StarRating';
-import { rupiah } from './shopPresentation';
+import { PRICE_LOCKED, hasPrice, rupiah } from './shopPresentation';
 import './ProductCard.css';
 import { productVariants } from '../../data/products';
-import { productColorStyle } from '../../data/catalogColors';
 import { packagingValues } from '../../data/productPackaging';
 import { purchaseProductName } from '../../data/packagingPresentation';
 import { useShop } from '../../state/useShop';
 import { productGallery } from '../../data/productGallery';
 import { workflowUsesServer } from '../../data/adminStore';
 import { groupSoldStockLabel } from '../../data/productStockPresentation';
+import { promotionLabel } from '../../data/promotions';
+import { promotionOf, usePromotions } from '../../data/promotionStore';
 
 export default function ProductCard({
   product,
@@ -27,9 +29,11 @@ export default function ProductCard({
   const pending = useRef(false);
   const mounted = useRef(false);
   const timer = useRef(null);
+  const cardRef = useRef(null);
   const variants = productVariants(product.id);
   const productName = purchaseProductName(product, variants);
   const shop = useShop();
+  const promotions = usePromotions();
   const stocks = variants.map((variant) => shop.stockFor(variant));
   const stockFailed = stocks.some((stock) => stock.failed);
   const shared = shop.shared;
@@ -48,7 +52,18 @@ export default function ProductCard({
   const minimumPrice = hasVariants
     ? Math.min(...variants.map((item) => item.price))
     : product.price;
-  const priceLabel = rupiah(minimumPrice);
+  const priceShown = hasPrice(product.price);
+  const priceLabel = priceShown ? rupiah(minimumPrice) : PRICE_LOCKED;
+  // Buyers compare grosir packs by the price of one piece, so show it when a pack holds more.
+  const packed = (hasVariants ? variants : [product]).filter(
+    (item) => packagingValues(item).unitsPerPackage > 1 && hasPrice(item.price),
+  );
+  const unitPrice =
+    priceShown && packed.length
+      ? Math.min(
+          ...packed.map((item) => Math.round(item.price / packagingValues(item).unitsPerPackage)),
+        )
+      : 0;
   const photo = productGallery(product)[0];
   const preview = { ...product, image: photo.src, imageAlt: photo.alt };
   useEffect(() => {
@@ -65,7 +80,8 @@ export default function ProductCard({
       window.location.assign('#/keranjang');
       return;
     }
-    if (hasVariants) {
+    // Visitors (no prices) are sent to the product, where the sign-in prompt appears.
+    if (hasVariants || !hasPrice(product.price)) {
       window.location.assign('#/produk/' + product.id);
       return;
     }
@@ -87,6 +103,10 @@ export default function ProductCard({
         return;
       }
       setAdded(true);
+      announceCartAdd({
+        product: preview,
+        source: cardRef.current?.querySelector('.bam-product-media'),
+      });
       timer.current = window.setTimeout(() => setAdded(false), 1600);
     } catch {
       if (mounted.current)
@@ -98,12 +118,18 @@ export default function ProductCard({
   };
 
   const discounted =
-    !hasVariants && Number.isFinite(product.oldPrice) && product.oldPrice > product.price;
+    priceShown &&
+    !hasVariants &&
+    Number.isFinite(product.oldPrice) &&
+    product.oldPrice > product.price;
   const badge = hasVariants
     ? `${variants.length} varian`
     : showDiscount && discounted
       ? `Hemat ${Math.floor(((product.oldPrice - product.price) * 100) / product.oldPrice)}%`
       : product.tag;
+  const promotion = (variants.length ? variants : [product])
+    .map((variant) => promotionOf(variant.id, promotions))
+    .find(Boolean);
   const favoriteLabel =
     (isFavorite ? 'Hapus' : 'Tambah') +
     ' ' +
@@ -113,23 +139,25 @@ export default function ProductCard({
     ' favorit';
 
   return (
-    <article className="product-card">
+    <article className="product-card" ref={cardRef}>
       <div
         className={
           'product-image-wrap ' +
           (photo.demo ? 'is-placeholder' : (product.color || '') + ' has-photo')
         }
-        style={photo.demo ? undefined : productColorStyle(product.color)}
       >
-        {/* Without a photo the card stays neutral, so missing photos read as one quiet state. */}
+        {/* Without a photo the card stays neutral, so missing photos read as one quiet state.
+            Real product photos sit on plain white instead of the colour gradient. */}
         <a
           className={'product-image ' + (photo.demo ? 'is-placeholder' : product.color || '')}
-          style={photo.demo ? undefined : productColorStyle(product.color)}
           href={'#/produk/' + product.id}
           aria-label={'Lihat detail ' + productName}
         >
           <ProductImage product={preview} loading={imageLoading} />
           {badge && <span className="product-tag">{badge}</span>}
+          {promotion && (
+            <span className="product-promo-tag">PROMO {promotionLabel(promotion)}</span>
+          )}
         </a>
         <button
           type="button"
@@ -175,12 +203,23 @@ export default function ProductCard({
             </>
           )}
         </div>
-        <div className={'product-price' + (priceLabel.length > 14 ? ' is-long-price' : '')}>
+        <div
+          className={
+            'product-price' +
+            (!priceShown ? ' is-locked-price' : priceLabel.length > 14 ? ' is-long-price' : '')
+          }
+        >
           <strong>
-            {hasVariants && <span className="product-price-prefix">Mulai </span>}
+            {hasVariants && priceShown && <span className="product-price-prefix">Mulai </span>}
             <span className="product-price-amount">{priceLabel}</span>
           </strong>
           {discounted && <del>{rupiah(product.oldPrice)}</del>}
+          {unitPrice > 0 && (
+            <span className="product-unit-price">
+              {hasVariants ? 'mulai ' : ''}
+              {rupiah(unitPrice)} / pcs
+            </span>
+          )}
         </div>
         <button
           type="button"

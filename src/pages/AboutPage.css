@@ -1,0 +1,256 @@
+/* New "Tentang" page (beranda baru). Theme tokens only, so accents and dark mode follow. */
+.about-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.about-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 28px) clamp(18px, 3vw, 32px);
+  border: 1px solid var(--future-glass-border);
+  border-radius: 20px;
+  background: var(--future-glass-strong);
+  box-shadow: var(--future-shadow);
+}
+.about-card h2 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1.2rem;
+}
+.about-intro h2 {
+  font-size: 1.5rem;
+}
+.about-intro > p {
+  max-width: 720px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.about-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 4px 0 0;
+}
+.about-facts div {
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-info);
+  border-radius: 14px;
+  background: var(--color-surface-tint);
+}
+.about-facts dt,
+.about-contact dt {
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+}
+.about-facts dd {
+  margin: 4px 0 0;
+  color: var(--color-text-strong);
+  font-weight: 700;
+}
+.about-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+.about-card-head a {
+  color: var(--color-link);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.about-card-note {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.about-brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about-brands a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.about-brands a:hover {
+  border-color: var(--color-link);
+}
+.about-brands span {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  font-size: 0.75rem;
+}
+.about-shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about-shelves a {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+.about-shelves a:hover {
+  border-color: var(--color-link);
+}
+.about-shelves span {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+.about-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.about-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about-steps li {
+  display: flex;
+  gap: 12px;
+}
+.about-steps li > span {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+.about-steps p {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.about-wa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--bam-ui-radius-control);
+  background: var(--tone-ok);
+  color: var(--color-on-action);
+  font-weight: 700;
+  text-decoration: none;
+}
+.about-contact dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.about-contact dd {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.about-contact address {
+  font-style: normal;
+}
+.about-contact dd a {
+  color: var(--color-link);
+  font-weight: 600;
+}
+.about-join {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 22px clamp(18px, 3vw, 28px);
+  border-radius: 20px;
+  background: var(--future-button);
+  color: var(--color-on-action);
+}
+.about-join h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 1.15rem;
+}
+.about-join p {
+  margin: 4px 0 0;
+  opacity: 0.85;
+  font-size: 0.875rem;
+}
+.about-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.about-join-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: var(--bam-ui-radius-control);
+  font-weight: 700;
+  text-decoration: none;
+}
+.about-join-primary {
+  background: var(--color-surface);
+  color: var(--color-link);
+}
+.about-join-secondary {
+  border: 1px solid color-mix(in srgb, var(--color-on-action) 60%, transparent);
+  color: var(--color-on-action);
+}
+.about-wa:focus-visible,
+.about-join-actions a:focus-visible,
+.about-shelves a:focus-visible,
+.about-brands a:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .about-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-join-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .about-join-actions a {
+    justify-content: center;
+    white-space: nowrap;
+  }
+}

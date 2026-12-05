@@ -1,5 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { invoiceDiscount } from '../src/components/shop/invoiceDiscount.js';
+import { shortOrderNumber } from '../src/data/orderListPresentation.js';
+import { freeOf } from '../src/data/orderFree.js';
 
 const rupiah = (value) => 'Rp ' + value.toLocaleString('id-ID');
 // Built-in PDF fonts cover Latin-1 only. Replace the rest so emoji cannot corrupt a line.
@@ -17,6 +19,13 @@ export const invoiceFilename = (order) =>
 
 export function invoicePaymentStatus(order) {
   if (order.payment?.status === 'paid') return 'Lunas';
+  // COD delivered with part or all of it owed by the store.
+  if (order.payment?.status === 'credit')
+    return (
+      'Belum lunas · sisa ' +
+      rupiah(order.payment.balance) +
+      (order.payment.dueAt ? ', jatuh tempo ' + date(order.payment.dueAt) : '')
+    );
   return order.payment?.groupId === 'cod' ? 'Bayar saat barang diterima' : 'Menunggu pembayaran';
 }
 
@@ -68,6 +77,26 @@ function itemRow(doc, item, index) {
     }),
   );
   doc.y = y + height + 8;
+  const free = freeOf(item);
+  if (free) {
+    const label = safe(
+      `Gratis promo: ${item.name}` + (item.promotion?.label ? ` (${item.promotion.label})` : ''),
+    );
+    const freeHeight = doc.heightOfString(label, { width: columns[1].width });
+    if (doc.y + freeHeight > 760) {
+      doc.addPage();
+      tableHeader(doc);
+      doc.font('Helvetica').fontSize(9);
+    }
+    const row = doc.y;
+    ['', label, String(free), rupiah(0), 'GRATIS'].forEach((value, column) =>
+      doc.text(value, columns[column].x, row, {
+        width: columns[column].width,
+        align: columns[column].align || 'left',
+      }),
+    );
+    doc.y = row + freeHeight + 8;
+  }
 }
 
 function summaryRow(doc, label, value, bold = false) {
@@ -84,7 +113,10 @@ export function renderInvoicePdf(order) {
     const doc = new PDFDocument({
       size: 'A4',
       margin: left,
-      info: { Title: 'Faktur pesanan ' + safe(order.id), Author: safe(order.seller?.shortName) },
+      info: {
+        Title: 'Faktur pesanan ' + safe(shortOrderNumber(order.id)),
+        Author: safe(order.seller?.shortName),
+      },
     });
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
@@ -127,7 +159,16 @@ export function renderInvoicePdf(order) {
     doc.moveTo(left, doc.y).lineTo(right, doc.y).lineWidth(1.5).stroke().lineWidth(0.75);
     doc.y += 10;
     doc.font('Helvetica').fontSize(9).text('Nomor pesanan', left);
-    doc.font('Helvetica-Bold').fontSize(11).text(safe(order.id));
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(11)
+      .text(safe(shortOrderNumber(order.id)));
+    // The full ID stays on the document for support and audit, as on the website invoice.
+    if (shortOrderNumber(order.id) !== String(order.id))
+      doc
+        .font('Helvetica')
+        .fontSize(7)
+        .text('ID lengkap: ' + safe(order.id));
     doc.y += 10;
 
     const blockTop = doc.y;
@@ -154,9 +195,10 @@ export function renderInvoicePdf(order) {
 
     if (doc.y > 680) doc.addPage();
     summaryRow(doc, 'Subtotal barang', rupiah(order.subtotal));
-    if (savings > 0) summaryRow(doc, 'Total hemat', rupiah(savings));
     summaryRow(doc, 'Ongkir', shipping.cost ? rupiah(shipping.cost) : 'Gratis');
     summaryRow(doc, 'Total pembayaran', rupiah(order.total), true);
+    // After the total, so nobody reads it as still to be subtracted.
+    if (savings > 0) summaryRow(doc, 'Anda hemat (sudah termasuk)', rupiah(savings));
 
     if (order.note) {
       doc.y += 8;

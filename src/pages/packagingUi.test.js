@@ -41,6 +41,8 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
     ['/src/App.jsx', '/src/state/orderModel.js'].map((path) => server.ssrLoadModule(path)),
   );
   const dom = new Window({ url: 'http://localhost/#/admin/produk' });
+  // These checks use the per-SKU table; the grouped views have their own test.
+  dom.localStorage.setItem('bam.admin.product-view', 'sku');
   const previousFetch = globalThis.fetch;
   globalThis.window = dom;
   globalThis.document = dom.document;
@@ -86,6 +88,18 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const button = (text) =>
     [...container.querySelectorAll('button')].find((element) => element.textContent === text);
+  // The product page has one button: add, then open the cart (as the cart popup does).
+  const buyNow = async () => {
+    await click(container.querySelector('.detail-buy'));
+    await act(async () => {
+      const changed = new Promise((resolve) =>
+        dom.addEventListener('hashchange', resolve, { once: true }),
+      );
+      dom.location.hash = '/keranjang';
+      await changed;
+      await settle();
+    });
+  };
   const click = (element) =>
     act(async () => {
       assert.ok(element, 'control exists');
@@ -202,8 +216,8 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
       'Keripik Singkong Balado 180g · 1 pack',
     );
     assert.equal(
-      container.querySelector('.detail-package-price').textContent,
-      'Harga untuk 1 pack',
+      container.querySelector('.detail-package-price').textContent.replace(/\u00a0/g, ' '),
+      'Harga untuk 1 pack · Rp 15.000 / satuan',
     );
     assert.deepEqual(
       [...container.querySelectorAll('input[name="product-packaging"]')].map(
@@ -268,10 +282,17 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
     await click(button('Tambah ke keranjang'));
     await click(container.querySelector('input[name="product-packaging"][value="UI-DUS-180"]'));
     assert.match(container.querySelector('.detail-price').textContent, /350.000/);
-    assert.equal(container.querySelector('.detail-package-price').textContent, 'Harga untuk 1 dus');
-    await click(button('Beli sekarang'));
+    // The dus price does not divide evenly by its contents, so the value is marked as rounded.
+    assert.equal(
+      container.querySelector('.detail-package-price').textContent.replace(/\u00a0/g, ' '),
+      'Harga untuk 1 dus · ≈ Rp 14.583 / satuan',
+    );
+    await buyNow();
     assert.equal(container.querySelectorAll('.cart-item').length, 2);
-    assert.equal(container.querySelector('.cart-item .purchase-packaging').textContent, '2 pack');
+    assert.equal(
+      container.querySelector('.cart-item .purchase-packaging').textContent,
+      '2 pack · isi 6',
+    );
     assert.doesNotMatch(container.querySelector('.shop-list').textContent, /satuan| = /i);
     assert.match(container.querySelector('.cart-subtotal').textContent, /530.000/);
     await click(container.querySelector('a[href="#/checkout"]'));
@@ -279,11 +300,12 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
       [...container.querySelectorAll('.checkout-items .purchase-packaging')].map(
         (entry) => entry.textContent,
       ),
-      ['2 pack', '1 dus'],
+      ['2 pack · isi 6', '1 dus · isi 24'],
     );
     assert.doesNotMatch(container.querySelector('.checkout-items').textContent, /satuan| = /i);
     await fill('#checkout-name', 'Pembeli Kemasan');
-    await fill('#checkout-address', 'Alamat lengkap pengujian kemasan');
+    await fill('#checkout-jalan', 'Alamat lengkap pengujian kemasan');
+    await fill('#checkout-desa', '19.02.01.1001');
     await act(async () => {
       const changed = new Promise((resolve) =>
         dom.addEventListener('hashchange', resolve, { once: true }),
@@ -300,7 +322,7 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
       [...container.querySelectorAll('.confirmation-items .purchase-packaging')].map(
         (entry) => entry.textContent,
       ),
-      ['2 pack', '1 dus'],
+      ['2 pack · isi 6', '1 dus · isi 24'],
     );
     const changed = api.catalog.snapshot();
     changed.edits
@@ -312,12 +334,12 @@ test('admin menyimpan pack/dus melalui API; pembeli memilih kombinasi tersedia s
       [...container.querySelectorAll('.orders-preview-packaging .purchase-packaging')].map(
         (entry) => entry.textContent,
       ),
-      ['2 pack', '1 dus'],
+      ['2 pack · isi 6', '1 dus · isi 24'],
     );
     await click(container.querySelector('.orders-card a[href^="#/pesanan/"]'));
     assert.equal(
       container.querySelectorAll('.confirmation-items .purchase-packaging')[1].textContent,
-      '1 dus',
+      '1 dus · isi 24',
     );
     assert.equal(
       orders.readOrder(order.id, dom.sessionStorage).items[1].details.packaging.packsPerBox,

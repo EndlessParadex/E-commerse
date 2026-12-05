@@ -51,9 +51,11 @@ export function catalogHref({
   brandId = '',
   query = '',
   sort = 'popular',
+  promo = false,
 } = {}) {
   const params = new URLSearchParams();
   if (query) params.set('q', query);
+  if (promo) params.set('promo', '1');
   if (brandId) params.set('merek', brandId);
   if (sort !== 'popular') params.set('urut', sort);
   let path = '/cari';
@@ -91,22 +93,44 @@ export function filterProducts({
   const result = products.filter((p) => {
     const category = categoryBy(p.categoryId);
     const sub = category?.children.find((item) => item.id === p.subcategoryId);
-    const text =
-      `${p.id} ${p.name} ${p.brand || ''} ${category?.name || ''} ${sub?.name || ''}`.toLocaleLowerCase(
-        'id',
-      );
+    const text = `${p.id} ${p.name} ${p.brand || ''}`.toLocaleLowerCase('id');
+    // Category words only match from their start: "as" must not pull in every product
+    // of "Bumbu & Bahan Masak" just because "Masak" contains it.
+    const categoryWords = `${category?.name || ''} ${sub?.name || ''}`
+      .toLocaleLowerCase('id')
+      .split(/\s+/)
+      .filter(Boolean);
+    const matches = (word) =>
+      text.includes(word) || categoryWords.some((item) => item.startsWith(word));
     return (
       (!brandId || p.brandId === brandId) &&
       (!grams || p.grams === Number(grams)) &&
       (!supplierId || supplierBy(supplierId)?.productIds.includes(p.id)) &&
       (!categoryId || p.categoryId === categoryId) &&
       (!subcategoryId || p.subcategoryId === subcategoryId) &&
-      words.every((word) => text.includes(word))
+      words.every(matches)
     );
   });
   return result.sort((a, b) =>
     sort === 'low' ? a.price - b.price : sort === 'high' ? b.price - a.price : b.rating - a.rating,
   );
+}
+/** Orders search results for a suggestion list: names that start with the query first,
+ * then names with a word starting with it, then any other match. Stable otherwise. */
+export function rankSearchResults(list, query) {
+  const q = query.trim().toLocaleLowerCase('id');
+  if (!q) return list;
+  const score = (product) => {
+    const name = (product.baseName || product.name || '').toLocaleLowerCase('id');
+    if (name.startsWith(q)) return 0;
+    if (name.split(/\s+/).some((word) => word.startsWith(q))) return 1;
+    if (name.includes(q)) return 2;
+    return 3;
+  };
+  return list
+    .map((product, index) => ({ product, index, rank: score(product) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.product);
 }
 export function parseCatalogRoute(route) {
   try {
@@ -132,6 +156,7 @@ export function parseCatalogRoute(route) {
         categoryId: url.searchParams.get('kategori') || '',
         subcategoryId: url.searchParams.get('sub') || '',
         sort: url.searchParams.get('urut') || 'popular',
+        promo: url.searchParams.get('promo') === '1',
       };
     }
     if (url.pathname === '/cari')
@@ -142,6 +167,7 @@ export function parseCatalogRoute(route) {
         subcategoryId: url.searchParams.get('sub') || '',
         brandId: url.searchParams.get('merek') || '',
         sort: url.searchParams.get('urut') || 'popular',
+        promo: url.searchParams.get('promo') === '1',
       };
     const match = url.pathname.match(/^\/kategori\/([^/]+)(?:\/([^/]+))?$/);
     if (!match) return null;
@@ -156,6 +182,7 @@ export function parseCatalogRoute(route) {
       query: url.searchParams.get('q') || '',
       brandId: url.searchParams.get('merek') || '',
       sort: url.searchParams.get('urut') || 'popular',
+      promo: url.searchParams.get('promo') === '1',
     };
   } catch {
     return { kind: 'invalid' };

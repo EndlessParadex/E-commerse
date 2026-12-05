@@ -17,7 +17,15 @@ import { useAppearance } from '../../state/useAppearance';
 import './AppearanceSettings.css';
 
 function HexControl({ title, value, fallback, onSave, disabled = false }) {
-  const [draft, setDraft] = useState(value || fallback);
+  const current = value || fallback;
+  const [draft, setDraft] = useState(current);
+  // Follow changes made elsewhere (picker, preset, reset) without remounting: a new
+  // <input type="color"> would close the browser's colour picker mid-drag.
+  const [shown, setShown] = useState(current);
+  if (shown !== current) {
+    setShown(current);
+    setDraft(current);
+  }
   const valid = Boolean(normalizeHex(draft));
   return (
     <div className="appearance-hex-control">
@@ -26,12 +34,9 @@ function HexControl({ title, value, fallback, onSave, disabled = false }) {
         <input
           type="color"
           aria-label={'Pilih ' + title.toLowerCase()}
-          value={value || fallback}
+          value={current}
           disabled={disabled}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            onSave(event.target.value);
-          }}
+          onChange={(event) => onSave(event.target.value)}
         />
         <input
           type="text"
@@ -43,7 +48,7 @@ function HexControl({ title, value, fallback, onSave, disabled = false }) {
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => {
             if (valid) onSave(draft);
-            else setDraft(value || fallback);
+            else setDraft(current);
           }}
         />
       </span>
@@ -51,6 +56,18 @@ function HexControl({ title, value, fallback, onSave, disabled = false }) {
     </div>
   );
 }
+
+// Mirrors the page-background orbs in storeBackground.css so each swatch shows its colours.
+const ORB_PREVIEW = {
+  default: ['#3b82f6', '#8b5cf6'],
+  sky: ['#3b82f6', '#0ea5e9'],
+  lavender: ['#8b5cf6', '#ec4899'],
+  mint: ['#10b981', '#14b8a6'],
+};
+const orbPreview = (id) => {
+  const [first, second] = ORB_PREVIEW[id] || ORB_PREVIEW.default;
+  return `radial-gradient(circle at 18% 30%, ${first}59, transparent 48%), radial-gradient(circle at 85% 85%, ${second}4d, transparent 50%)`;
+};
 
 export default function AppearanceSettings() {
   const { profile } = useCompany();
@@ -157,14 +174,12 @@ export default function AppearanceSettings() {
             <p>Setelan di bawah mengikuti akun yang sedang masuk.</p>
             <div className="appearance-custom-colors">
               <HexControl
-                key={'accent-' + advanced.accentHex}
                 title="Warna aksen"
                 value={advanced.accentHex}
                 fallback="#0369a1"
                 onSave={(value) => setAdvanced({ accentHex: value })}
               />
               <HexControl
-                key={'background-' + advanced.backgroundHex}
                 title="Warna latar"
                 value={advanced.backgroundHex}
                 fallback={dark ? '#151e32' : '#eef6ff'}
@@ -284,7 +299,10 @@ export default function AppearanceSettings() {
                     />
                     <span
                       className="appearance-swatch"
-                      style={{ backgroundColor: item[effectiveMode] }}
+                      style={{
+                        backgroundColor: item[effectiveMode],
+                        backgroundImage: orbPreview(item.id),
+                      }}
                       aria-hidden="true"
                     >
                       <span />
@@ -394,6 +412,26 @@ export default function AppearanceSettings() {
             </div>
           </section>
         </div>
+      </div>
+      <div className="appearance-bg-motion-row">
+        <label className="appearance-motion-toggle appearance-bg-motion">
+          <input
+            type="checkbox"
+            checked={advanced.motion && advanced.backgroundMotion}
+            disabled={!advanced.motion}
+            aria-describedby="appearance-bg-motion-help"
+            onChange={(event) => setAdvanced({ backgroundMotion: event.target.checked })}
+          />
+          Latar bergerak
+        </label>
+        <p
+          id="appearance-bg-motion-help"
+          className="appearance-motion-help appearance-bg-motion-help"
+        >
+          {advanced.motion
+            ? 'Bola gradien di belakang halaman toko melayang pelan dan bergeser saat digulir.'
+            : 'Animasi antarmuka sedang mati (Advanced). Nyalakan dulu untuk memakai latar bergerak.'}
+        </p>
       </div>
       <div className="appearance-footer">
         <p>

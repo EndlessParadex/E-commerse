@@ -45,6 +45,8 @@ export class CompanyRepository {
         codEnabled: true,
         showSoldCount: false,
         showExactStock: true,
+        stockMode: 'count',
+        newHome: false,
         ...JSON.parse(row.profile),
       },
     };
@@ -59,7 +61,14 @@ export class CompanyRepository {
       ...body.profile,
       showSoldCount: body.profile.showSoldCount ?? current.showSoldCount,
       showExactStock: body.profile.showExactStock ?? current.showExactStock,
+      newHome: body.profile.newHome ?? current.newHome,
     });
+    profile.stockMode =
+      body.profile.stockMode === undefined
+        ? current.stockMode
+        : body.profile.stockMode === 'status'
+          ? 'status'
+          : 'count';
     profile.logo = photo(profile.logo);
     if (body?.version !== 1 || !Number.isSafeInteger(body.revision) || body.revision < 0)
       throw new CatalogError('Format pengaturan perusahaan tidak valid.');

@@ -123,6 +123,18 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const button = (text) =>
     [...container.querySelectorAll('button')].find((element) => element.textContent === text);
+  // The product page has one button: add, then open the cart (as the cart popup does).
+  const buyNow = async () => {
+    await click(container.querySelector('.detail-buy'));
+    await act(async () => {
+      const changed = new Promise((resolve) =>
+        dom.addEventListener('hashchange', resolve, { once: true }),
+      );
+      dom.location.hash = '/keranjang';
+      await changed;
+      await settle();
+    });
+  };
   const click = (element) =>
     act(async () => {
       assert.ok(element, 'control exists');
@@ -177,7 +189,8 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
   const checkout = async () => {
     await click(container.querySelector('a[href="#/checkout"]'));
     await fill('#checkout-name', 'Pembeli Uji');
-    await fill('#checkout-address', 'Alamat pengujian frontend lengkap');
+    await fill('#checkout-jalan', 'Alamat pengujian frontend lengkap');
+    await fill('#checkout-desa', '19.02.01.1001');
     await click(
       [...container.querySelectorAll('.payment-group-options button')].find((element) =>
         element.textContent.endsWith('Virtual Account'),
@@ -307,11 +320,11 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     assert.equal(container.querySelector('.detail-stock-remaining').textContent, '1 pack');
     assert.equal(container.querySelector('.detail-stock').textContent, '');
     assert.equal(container.querySelector('button[aria-label="Tambah jumlah"]').disabled, true);
-    await click(button('Beli sekarang'));
+    await buyNow();
     await navigate('/produk/snack-pedas');
     for (let index = 0; index < 3; index++)
       await click(container.querySelector('button[aria-label="Tambah jumlah"]'));
-    await click(button('Beli sekarang'));
+    await buyNow();
     assert.equal(container.querySelectorAll('.cart-item').length, 2);
     await checkout();
     const first = orderModel.readOrders(dom.sessionStorage)[0];
@@ -350,7 +363,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await setStock('12');
     await navigate('/produk/QA-PACK');
     await click(container.querySelector('button[aria-label="Tambah jumlah"]'));
-    await click(button('Beli sekarang'));
+    await buyNow();
     await checkout();
     const second = orderModel.readOrders(dom.sessionStorage)[0];
     await click(container.querySelector('.payment-continue'));
@@ -360,7 +373,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await navigate('/admin/stok');
     assert.match(stockAmountText(), /12/);
     await navigate('/produk/QA-PACK');
-    await click(button('Beli sekarang'));
+    await buyNow();
     await checkout();
     await click(button('Batalkan pesanan'));
     await click(button('Ya, batalkan pesanan'));
@@ -439,7 +452,7 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
     await navigate('/admin/stok');
     assert.match(stockAmountText(), /12/);
     await navigate('/produk/QA-PACK');
-    await click(button('Beli sekarang'));
+    await buyNow();
     await act(async () =>
       workflow.setAvailableStock(
         catalog.products.find((product) => product.id === 'QA-PACK'),
@@ -466,7 +479,8 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     await click(container.querySelector('#account-tab-address'));
     await fill('#account-name', 'Nama baru');
-    await fill('#account-address', 'Alamat baru untuk pengujian');
+    await fill('#account-jalan', 'Alamat baru untuk pengujian');
+    await fill('#account-desa', '19.02.01.1001');
     dom.confirm = () => false;
     await navigate('/cari?q=balado');
     assert.equal(dom.location.hash, '#/akun');
@@ -504,7 +518,11 @@ test('frontend: stok bersama, pembayaran ulang, admin pesanan/resi, kedaluwarsa,
               role: 'admin',
               name: 'Nama baru',
               email: 'qa@example.test',
-              address: 'Alamat baru untuk pengujian',
+              // The server composes the line from the street and the chosen kelurahan.
+              address:
+                'Alamat baru untuk pengujian, Kel. Kota, Kec. Tanjungpandan, Kab. Belitung, Kepulauan Bangka Belitung',
+              street: 'Alamat baru untuk pengujian',
+              villageCode: '19.02.01.1001',
             },
           }),
         ),

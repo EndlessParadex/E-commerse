@@ -21,7 +21,7 @@ import {
   validMasterSnapshot,
 } from './catalogMasters.js';
 import { packagingValues } from './productPackaging.js';
-import { draftProductPhotos } from './productPhotos.js';
+import { draftProductPhotos, photoIdentity } from './productPhotos.js';
 
 let revision = 0;
 let edits = [];
@@ -59,6 +59,9 @@ const announce = () => {
   revision += 1;
   listeners.forEach((listener) => listener());
 };
+let hiddenPrices = false;
+/** True while the catalog came without prices (visitor not signed in). */
+export const pricesHidden = () => hiddenPrices;
 function applyServerCatalog(value) {
   if (
     value?.version !== 1 ||
@@ -93,7 +96,14 @@ function applyServerCatalog(value) {
       throw new Error('Invalid server master data');
     applyMasters(value.masters);
     value.edits.forEach((draft) => {
-      if (Object.keys(validateDraft(draft)).length) throw new Error('Invalid server product');
+      // Visitors receive no prices: validate the rest of the product with a stand-in price.
+      const checked = value.pricesHidden
+        ? {
+            ...draft,
+            variants: draft.variants.map((variant) => ({ ...variant, price: '1', oldPrice: '' })),
+          }
+        : draft;
+      if (Object.keys(validateDraft(checked)).length) throw new Error('Invalid server product');
       applyDraft(draft);
     });
   } catch (error) {
@@ -105,6 +115,7 @@ function applyServerCatalog(value) {
   }
   if (value.company) applyCompany(value.company);
   edits = clone(value.edits);
+  hiddenPrices = value.pricesHidden === true;
   serverRevision = value.revision;
   const variants = value.edits.flatMap((draft) => draft.variants);
   serverSupportsPackaging =
@@ -166,6 +177,28 @@ export function deleteProduct(groupId, storage = globalThis.localStorage) {
     ? persistServer(masters, nextEdits, { deleted: true })
     : persistLocal(masters, nextEdits, { deleted: true }, storage);
 }
+/** Move several products to one category and subcategory in a single catalog save. */
+export function moveProducts(
+  groupIds,
+  categoryId,
+  subcategoryId,
+  storage = globalThis.localStorage,
+) {
+  const wanted = new Set(groupIds);
+  const source = catalogUsesServer ? edits : catalogDrafts();
+  const category = masterSnapshot().categories.find((entry) => entry.id === categoryId);
+  if (!category?.children.some((entry) => entry.id === subcategoryId))
+    return { storageError: 'Pilih kategori dan subkategori tujuan.' };
+  if (!source.some((draft) => wanted.has(draft.groupId)))
+    return { storageError: 'Produk tidak ditemukan.' };
+  const nextEdits = source.map((draft) =>
+    wanted.has(draft.groupId) ? { ...draft, categoryId, subcategoryId } : draft,
+  );
+  const masters = masterSnapshot();
+  return catalogUsesServer
+    ? persistServer(masters, nextEdits, { moved: wanted.size })
+    : persistLocal(masters, nextEdits, { moved: wanted.size }, storage);
+}
 export function deleteMaster(type, id, storage = globalThis.localStorage) {
   const reason = masterDeleteReason(type, id);
   if (reason) return { storageError: reason };
@@ -214,6 +247,11 @@ async function loadServerCatalog(request) {
   );
 }
 async function persistServer(masters, nextEdits, result) {
+  // A catalog loaded without prices (before signing in) must never be saved back.
+  if (hiddenPrices)
+    return {
+      storageError: 'Harga katalog belum dimuat. Muat ulang halaman, lalu ulangi perubahan.',
+    };
   if (!serverSupportsBrandPhotos && masters.brands.some((brand) => brand.logo))
     return {
       storageError:
@@ -257,7 +295,7 @@ async function persistServer(masters, nextEdits, result) {
         response.status === 401
           ? 'Sesi sudah berakhir. Masuk kembali sebagai admin.'
           : response.status === 403
-            ? 'Akun ini tidak memiliki akses admin.'
+            ? payload.errors?.form || 'Akun ini tidak memiliki akses admin.'
             : response.status === 409
               ? 'Katalog di server sudah berubah. Salin isian yang diperlukan, lalu muat ulang halaman sebelum menyimpan lagi.'
               : payload.errors?.form || 'Perubahan belum tersimpan. Coba kembali.';
@@ -279,27 +317,30 @@ async function persistServer(masters, nextEdits, result) {
         storageError:
           'Server membalas informasi kemasan yang berbeda dari isian. Hasil penyimpanan perlu diperiksa; isian form tetap tersedia. Pastikan server terbaru sudah dijalankan ulang, salin isian yang diperlukan, lalu muat ulang halaman dan periksa produk sebelum menyimpan kembali.',
       };
-    const photosSaved = nextEdits.every((draft) =>
-      draft.variants.every((variant) => {
-        const savedDraft = payload.edits?.find((entry) => entry.groupId === draft.groupId);
+    // The server answers with photo URLs (content hashes), never the uploaded data URLs, so
+    // compare by what each photo will be called once saved.
+    const identities = (photos) => Promise.all(photos.map((photo) => photoIdentity(photo.src)));
+    let photosSaved = true;
+    for (const draft of nextEdits) {
+      const savedDraft = payload.edits?.find((entry) => entry.groupId === draft.groupId);
+      for (const variant of draft.variants) {
         const savedVariant = savedDraft?.variants?.find((entry) => entry.id === variant.id);
-        return (
-          savedVariant &&
-          JSON.stringify(draftProductPhotos(draft, variant).map((photo) => photo.src)) ===
-            JSON.stringify(draftProductPhotos(savedDraft, savedVariant).map((photo) => photo.src))
-        );
-      }),
-    );
+        photosSaved &&=
+          Boolean(savedVariant) &&
+          JSON.stringify(await identities(draftProductPhotos(draft, variant))) ===
+            JSON.stringify(await identities(draftProductPhotos(savedDraft, savedVariant)));
+      }
+    }
     if (!photosSaved)
       return {
         storageError:
           'Server membalas foto produk yang berbeda dari isian. Hasil penyimpanan perlu diperiksa; isian form tetap tersedia. Jalankan ulang server terbaru dan periksa produk sebelum menyimpan kembali.',
       };
-    const brandPhotosSaved = masters.brands.every(
-      (brand) =>
-        (brand.logo || '') ===
-        (payload.masters?.brands?.find((entry) => entry.id === brand.id)?.logo || ''),
-    );
+    let brandPhotosSaved = true;
+    for (const brand of masters.brands) {
+      const saved = payload.masters?.brands?.find((entry) => entry.id === brand.id)?.logo;
+      brandPhotosSaved &&= (await photoIdentity(brand.logo)) === (await photoIdentity(saved));
+    }
     if (!brandPhotosSaved)
       return {
         storageError:
@@ -342,7 +383,11 @@ function applyDraft(draft) {
   products.splice(0, products.length, ...retained);
   suppliers.forEach((supplier) => {
     supplier.productIds = supplier.productIds.filter((id) => !removed.has(id));
-    if (supplier.id === draft.supplierId) supplier.productIds.push(...next.map((item) => item.id));
+    supplier.productIds.push(
+      ...next
+        .filter((item) => (item.variantSupplierId || draft.supplierId) === supplier.id)
+        .map((item) => item.id),
+    );
   });
   refreshAdmin();
   return next[0].groupId;

@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import AdminSectionIcon from '../components/admin/AdminSectionIcon';
 import { accountApi } from '../components/account/accountApi';
 import { useDelivery } from '../state/useDelivery';
+import { canOpenAdmin } from '../state/catalogStaff';
 import useUnsavedChanges from '../state/useUnsavedChanges';
 import ConfirmDialog from '../components/shop/ConfirmDialog';
 import './AdminAccountsPage.css';
 import './AdminApprovalsPage.css';
+import { waitingLabel } from '../data/approvalWaiting';
+import RegistrationModeCard from '../components/admin/RegistrationModeCard';
 
 const statuses = {
   pending: 'Menunggu persetujuan',
@@ -27,6 +30,12 @@ const dateLabel = (value) => {
     }) + ' WIB'
   );
 };
+function WaitingChip({ createdAt }) {
+  const wait = waitingLabel(createdAt);
+  return wait ? (
+    <span className={'approval-waiting' + (wait.late ? ' is-late' : '')}>{wait.text}</span>
+  ) : null;
+}
 function StatusBadge({ status }) {
   return (
     <span className={'accounts-status approval-status is-' + status}>
@@ -55,7 +64,7 @@ function RegistrationDetails({ account, titleRef, onClose }) {
       <dl>
         <div>
           <dt>Email</dt>
-          <dd>{account.email}</dd>
+          <dd>{account.email || 'Tidak diisi'}</dd>
         </div>
         <div>
           <dt>Nomor HP</dt>
@@ -85,7 +94,11 @@ function RegistrationDetails({ account, titleRef, onClose }) {
         <div>
           <dt>Verifikasi email</dt>
           <dd>
-            {account.emailVerified ? 'Terkonfirmasi' : 'Belum dikonfirmasi'}
+            {!account.email
+              ? 'Tanpa email'
+              : account.emailVerified
+                ? 'Terkonfirmasi'
+                : 'Belum dikonfirmasi'}
             {account.emailVerifiedAt != null && <small>{dateLabel(account.emailVerifiedAt)}</small>}
           </dd>
         </div>
@@ -154,8 +167,9 @@ export default function AdminApprovalsPage() {
       mounted.current = false;
     };
   }, []);
+  const allowed = canOpenAdmin(user);
   useEffect(() => {
-    if (user?.role !== 'admin') return;
+    if (!allowed) return;
     let active = true;
     const params = new URLSearchParams({ status, q: query.trim(), page: String(page) });
     accountApi('/api/admin/approvals?' + params)
@@ -168,7 +182,7 @@ export default function AdminApprovalsPage() {
     return () => {
       active = false;
     };
-  }, [requestKey, user?.role, status, query, page, reload]);
+  }, [requestKey, allowed, status, query, page, reload]);
   useEffect(() => {
     if (detail) detailTitleRef.current?.focus();
   }, [detail]);
@@ -240,7 +254,7 @@ export default function AdminApprovalsPage() {
       if (mounted.current) setBusy(false);
     }
   };
-  if (user?.role !== 'admin')
+  if (!allowed)
     return (
       <section className="admin-panel accounts-page">
         <h2>Akses admin diperlukan.</h2>
@@ -273,6 +287,7 @@ export default function AdminApprovalsPage() {
         <span className="admin-result-pill">{data ? data.total : '…'} hasil</span>
       </div>
       <div className="accounts-content">
+        <RegistrationModeCard />
         <div className="approval-summary" aria-label="Ringkasan status pendaftaran">
           {['pending', 'approved', 'rejected', 'any'].map((key) => (
             <button
@@ -426,11 +441,14 @@ export default function AdminApprovalsPage() {
                   <tr key={account.id} data-approval-id={account.id}>
                     <td data-label="Pendaftar">
                       <strong>{account.name}</strong>
-                      <span className="accounts-secondary">{account.email}</span>
+                      <span className="accounts-secondary">{account.email || 'Tanpa email'}</span>
                       <span className="accounts-secondary">
                         Daftar{' '}
                         <time dateTime={account.createdAt}>{dateLabel(account.createdAt)}</time>
                       </span>
+                      {account.approvalStatus === 'pending' && (
+                        <WaitingChip createdAt={account.createdAt} />
+                      )}
                     </td>
                     <td data-label="Kontak">
                       <span className="approval-phone">{account.phone || 'Belum ditambahkan'}</span>
@@ -575,7 +593,7 @@ export default function AdminApprovalsPage() {
           <p>
             <strong>{target.account.name}</strong>
             <br />
-            {target.account.email}
+            {target.account.email || target.account.phone}
           </p>
           <StatusBadge status={target.account.approvalStatus} />
           <p className="approval-confirm-help">

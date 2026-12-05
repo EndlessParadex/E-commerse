@@ -7,6 +7,7 @@ import { sharedDraftWhatsAppUrl } from '../data/sharedDraftWhatsApp';
 import { fastOrderGroups, fastOrderPackaging, fastOrderTotals } from '../data/fastOrder';
 import './FastOrderPage.css';
 import { MAX_ITEM_QUANTITY } from '../data/orderLimits';
+import { displaySize } from '../data/sizeDisplay.js';
 
 function QuantityEditor({ product, quantity, disabled, onQuantityChange }) {
   const inputRef = useRef(null);
@@ -79,7 +80,7 @@ export default function FastOrderPage() {
   }, []);
   const validRole = ['sales', 'buyer'].includes(shared?.role);
   const cart = shared?.cart;
-  const totals = fastOrderTotals(cart);
+  const totals = fastOrderTotals(cart, products);
   const matches = fastOrderGroups(products, cart?.items, query, Infinity);
   const rows = matches.slice(0, search.limit);
   const editable = Boolean(shared?.canEdit && cart?.status === 'open');
@@ -191,7 +192,7 @@ export default function FastOrderPage() {
               <ProductImage product={group.imageProduct} variant="thumbnail" />
               <div>
                 <h2>{group.name}</h2>
-                <span>{group.size}</span>
+                <span>{displaySize(group.size)}</span>
                 {group.inCart && <small>Sudah dalam keranjang</small>}
               </div>
             </div>

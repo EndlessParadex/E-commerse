@@ -276,6 +276,9 @@ test('hidden stock preserves availability per package and rounded sales; missing
     assert.equal(stock.inStock, false);
     assert.equal(purchaseStockLabel(pack, stock), 'Habis');
     assert.equal(soldStockLabel(stock), '10+ terjual');
+    // Low public counts read as "nobody buys this"; show nothing until 10 sold.
+    assert.equal(soldStockLabel({ publishedSoldMinimum: 0 }), null);
+    assert.equal(soldStockLabel({ publishedSoldMinimum: 1 }), null);
     const unit = serverStock({ ...pack, id: 'unit', packagingType: 'satuan', unitsPerPackage: 1 });
     assert.equal(unit.inStock, true);
     assert.equal(purchaseStockLabel(pack, unit), 'Tersedia');

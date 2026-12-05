@@ -7,6 +7,8 @@ import { readFile } from 'node:fs/promises';
 
 test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/merek baru tersedia dan SKU baru tidak terkunci', async () => {
   const dom = new Window({ url: 'http://localhost/#/admin' });
+  // These checks use the per-SKU table; the grouped views have their own test.
+  dom.localStorage.setItem('bam.admin.product-view', 'sku');
   const themeStyle = dom.document.createElement('style');
   themeStyle.textContent = (
     await Promise.all(
@@ -83,8 +85,12 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
     await render('overview');
     assert.equal(
       container.querySelectorAll('.admin-work-card').length,
-      4,
-      'dashboard leads with the four pending-work cards',
+      5,
+      'dashboard leads with the pending-work cards, including products without photos',
+    );
+    assert.match(
+      [...container.querySelectorAll('.admin-work-card')].map((card) => card.textContent).join(' '),
+      /Produk tanpa foto/,
     );
     assert.equal(container.querySelector('.admin-home-hero'), null);
     assert.ok(container.querySelector('.admin-ops-orders'), 'live order activity panel is present');
@@ -121,10 +127,9 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
     assert.ok(container.querySelector('nav a[href="#/admin/toko-sales"]'));
     assert.ok(container.querySelector('nav a[href="#/admin/keranjang"]'));
     assert.ok(container.querySelector('nav a[href="#/admin/produk"]'));
-    assert.equal(
-      dom.getComputedStyle(container.querySelector('.admin-page-guide')).marginBottom,
-      '20px',
-      'shared guide has a consistent gap to the following panel',
+    assert.ok(
+      container.querySelector('.admin-header > .admin-page-guide'),
+      'the guide sits in the page header instead of taking its own row above the content',
     );
     assert.equal(
       dom.getComputedStyle(container.querySelector('.admin-metric')).minHeight,
@@ -137,6 +142,19 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
       'middle',
       'product rows and actions use the same vertical alignment',
     );
+    const skuRows = container.querySelectorAll('.admin-table tbody tr').length;
+    await click(button('Kotak'));
+    const tiles = container.querySelectorAll('.admin-product-tile');
+    assert.ok(tiles.length > 0 && tiles.length < skuRows, 'grid shows one card per product');
+    assert.ok(tiles[0].querySelector('.admin-variant-chips li'), 'cards list their variants');
+    assert.equal(dom.localStorage.getItem('bam.admin.product-view'), 'grid');
+    await click(button('Daftar'));
+    assert.equal(container.querySelectorAll('.admin-product-rows > ul > li').length, tiles.length);
+    assert.equal(
+      container.querySelector('.admin-view-switch button[aria-pressed="true"]').textContent,
+      'Daftar',
+    );
+    await click(button('Per SKU'));
     await render('overview');
     const adminTheme = await readFile(new URL('./AdminDesign2.css', import.meta.url), 'utf8');
     assert.match(adminTheme, /\.admin-shell \.admin-sidebar\s*\{/);
@@ -181,29 +199,15 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
       container.querySelector('details.admin-photo-card'),
       'photo controls can expand on demand',
     );
-    const colorPicker = container.querySelector('.admin-color-picker');
-    assert.ok(colorPicker, 'card color has a swatch picker');
     assert.equal(
-      colorPicker.querySelectorAll('.admin-color-option').length,
-      10,
-      'each catalog color is visible with a color swatch',
+      container.querySelector('.admin-color-picker'),
+      null,
+      'card color picker is gone: product photos always sit on white',
     );
     assert.equal(
-      colorPicker.querySelectorAll('.admin-color-options .admin-color-swatch').length,
-      10,
-    );
-    await click(colorPicker.querySelector('summary'));
-    await click(colorPicker.querySelector('button[data-color-id="rose"]'));
-    assert.equal(colorPicker.hasAttribute('open'), false, 'picker closes after selection');
-    assert.match(colorPicker.querySelector('summary').textContent, /Merah muda/);
-    assert.equal(
-      colorPicker.querySelector('button[data-color-id="rose"]').getAttribute('aria-pressed'),
-      'true',
-    );
-    assert.match(
       container.querySelector('.admin-form-preview .admin-preview-image').getAttribute('style'),
-      /linear-gradient/,
-      'the selected swatch updates the live card preview',
+      null,
+      'the live preview has no colour gradient',
     );
     assert.ok(
       container.querySelector('.admin-editor .admin-product-photos .admin-photo-controls'),
@@ -297,6 +301,13 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
       input.dispatchEvent(new dom.Event('change', { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
+    // The brand photo opens the cropper (whole photo shown) before it is used.
+    assert.equal(container.querySelector('.admin-brand-photo-preview'), null);
+    await act(async () => {
+      dom.document.querySelector('.photo-crop-dialog .shop-primary').click();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    assert.equal(dom.document.querySelector('.photo-crop-dialog'), null);
     assert.equal(
       container.querySelector('.admin-brand-photo-preview').getAttribute('src'),
       brandPhoto,
@@ -392,16 +403,43 @@ test('form admin: navigasi batal mempertahankan isian, setuju menutup form, PT/m
     await click(container.querySelector('.admin-variant-card[data-variant-index="0"]'));
     assert.equal(container.querySelector('#variant-0-id').readOnly, true);
     await click(button('Selesai mengedit'));
+    const firstSku = container.querySelectorAll('.admin-variant-card')[0].textContent;
+    await act(async () => {
+      container
+        .querySelector('.admin-variant-card[data-variant-index="0"]')
+        .dispatchEvent(
+          new dom.KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }),
+        );
+    });
+    assert.equal(
+      container.querySelectorAll('.admin-variant-card')[1].textContent.replace(/Varian \d+/, ''),
+      firstSku.replace(/Varian \d+/, ''),
+      'Alt+panah kanan memindah kartu varian satu posisi',
+    );
+    assert.equal(container.querySelectorAll('.admin-variant-cards li[draggable="true"]').length, 5);
+    await click(container.querySelector('.admin-variant-card[data-variant-index="1"]'));
+    assert.equal(
+      container.querySelector('#variant-1-id').readOnly,
+      true,
+      'SKU tersimpan tetap terkunci setelah dipindah',
+    );
+    await click(button('Selesai mengedit'));
+    await click(button('Urutkan otomatis'));
     await click(button('Batal'));
     await render('suppliers');
     const usedDelete = container.querySelector(
       'button[aria-label="Hapus PT pemasok PT Pangan Contoh"]',
     );
-    assert.equal(usedDelete.disabled, true);
-    assert.match(container.textContent, /Belum dapat dihapus/);
-    assert.equal(
-      container.querySelector('button[aria-label="Hapus PT pemasok PT UI Uji"]').disabled,
-      true,
+    assert.equal(usedDelete, null, 'a PT used by products offers no Hapus button at all');
+    assert.equal(container.querySelector('button[aria-label="Hapus PT pemasok PT UI Uji"]'), null);
+    assert.match(
+      container.textContent,
+      /Masih terhubung ke merek/,
+      'a PT blocked for another reason than products says why',
+    );
+    assert.ok(
+      container.querySelector('button[aria-label^="Lihat "][aria-label*="PT Pangan Contoh"]'),
+      'the product count opens the filtered product list',
     );
     await render('brands');
     const deleteBrand = container.querySelector('button[aria-label="Hapus merek Merek UI Uji"]');

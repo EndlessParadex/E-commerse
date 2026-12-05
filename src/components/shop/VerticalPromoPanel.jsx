@@ -1,9 +1,10 @@
 import { products } from '../../data/products';
 import { homePromotions } from '../../data/homePromotions';
 import { productGallery } from '../../data/productGallery';
-import { rupiah } from './shopPresentation';
+import { PRICE_LOCKED, hasPrice, rupiah } from './shopPresentation';
 import ProductImage from './ProductImage';
 import './VerticalPromoPanel.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function VerticalPromoPanel({ storefront = false, personal = false } = {}) {
   const { items, discountedCount } = homePromotions(products, storefront ? 3 : 4);
@@ -19,8 +20,8 @@ export default function VerticalPromoPanel({ storefront = false, personal = fals
       <header className="bam-vertical-promos-heading">
         <div>
           <span className="bam-vertical-promos-kicker">
-            {personal
-              ? 'Pilihan hemat untuk belanjamu'
+            {personal && discountedCount
+              ? 'Harga khusus untuk belanja Anda'
               : discountedCount
                 ? 'Harga khusus di katalog'
                 : 'Pilihan dari katalog BAM'}
@@ -60,11 +61,17 @@ export default function VerticalPromoPanel({ storefront = false, personal = fals
                     <a href={href}>{product.baseName || product.name}</a>
                   </h3>
                   <p className="bam-vertical-promo-package">
-                    {product.sizeLabel || 'Pilihan kemasan tersedia'}
+                    {displaySize(product.sizeLabel) || 'Pilihan kemasan tersedia'}
                   </p>
                   <div className="bam-vertical-promo-prices">
-                    <strong>{rupiah(product.price)}</strong>
-                    {discounted && <del>{rupiah(product.oldPrice)}</del>}
+                    {hasPrice(product.price) ? (
+                      <>
+                        <strong>{rupiah(product.price)}</strong>
+                        {discounted && <del>{rupiah(product.oldPrice)}</del>}
+                      </>
+                    ) : (
+                      <strong className="is-locked-price">{PRICE_LOCKED}</strong>
+                    )}
                   </div>
                 </div>
                 {discounted && (
@@ -81,11 +88,11 @@ export default function VerticalPromoPanel({ storefront = false, personal = fals
           </div>
         )}
       </div>
-      <p className="bam-vertical-promos-disclaimer">
-        {discountedCount
-          ? 'Potongan harga mengikuti data katalog. Periksa detail produk dan kemasannya.'
-          : 'Pilihan produk dari katalog BAM. Belum ada diskon khusus yang berlaku.'}
-      </p>
+      {discountedCount > 0 && (
+        <p className="bam-vertical-promos-disclaimer">
+          Harga potongan berlaku untuk kemasan yang ditandai.
+        </p>
+      )}
     </section>
   );
 }

@@ -415,31 +415,6 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
-.detail-benefits {
-  display: grid;
-  gap: 14px;
-  border-top: 1px solid var(--color-border);
-  padding-top: 20px;
-}
-.detail-benefits > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.detail-benefits > div > span {
-  font-size: 1.375rem;
-}
-.detail-benefits p {
-  display: grid;
-  gap: 2px;
-}
-.detail-benefits strong {
-  font-size: 0.8125rem;
-}
-.detail-benefits small {
-  color: var(--color-text-muted);
-  font-size: 0.6875rem;
-}
 .detail-description {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -616,13 +591,6 @@
 }
 .detail-selection {
   padding: 16px;
-}
-.detail-benefits {
-  margin-top: 18px;
-}
-.detail-benefits small {
-  font-size: 0.8125rem;
-  line-height: 1.6;
 }
 .detail-purchase-panel {
   position: var(--purchase-sticky-position, sticky);
@@ -1090,4 +1058,96 @@
   body:has(.mobile-bottom-navigation):has(.detail-mobile-purchase) .store-footer {
     padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px));
   }
+}
+/* Keep "Rp 6.400 / satuan" together when the line wraps on narrow phones. */
+.detail-package-price .unit-price {
+  white-space: nowrap;
+}
+
+/* Share sits as an icon beside the purchase panel title instead of a separate button. */
+.detail-purchase-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.detail-purchase-head h2,
+.detail-purchase-panel .detail-purchase-head h2 {
+  margin-bottom: 0;
+}
+.detail-share-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -6px -6px 0 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-link);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
+}
+.detail-share-icon:hover {
+  background: var(--color-info-soft);
+}
+.detail-share-icon:active {
+  transform: scale(0.94);
+}
+.detail-share-icon:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.detail-share-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.detail-share-message {
+  margin: -8px 0 14px;
+  color: var(--color-success-text);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.detail-mobile-buy.is-added {
+  background: var(--color-success-text);
+}
+/* On a product page the cart popup sits above the quick-purchase bar, not over it. */
+@media (max-width: 760px) {
+  body:has(.detail-mobile-purchase) .cart-added-region {
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* "Barang serupa" under the product: the home page's product row, on this page. */
+.product-detail-page .store-recommended {
+  margin-top: 32px;
+}
+.product-detail-page .store-recommended .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.product-detail-page .store-recommended h2 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1.25rem;
+}
+.product-detail-page .store-featured-caption {
+  margin: 5px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+.product-detail-page .store-recommended .product-grid {
+  gap: 17px;
 }

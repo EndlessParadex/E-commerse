@@ -92,6 +92,72 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
     assert.equal(height(), '129px');
     const navigation = container.querySelector('.store-navigation');
     assert.ok(navigation.querySelector('.navbar [aria-label="Cari produk"]'));
+    const search = navigation.querySelector('.navbar [aria-label="Cari produk"]');
+    assert.equal(search.getAttribute('role'), 'combobox');
+    await act(async () => {
+      search.dispatchEvent(new dom.FocusEvent('focusin', { bubbles: true }));
+      search.focus();
+      await settle();
+    });
+    assert.ok(
+      !navigation.querySelector('.search-suggestions'),
+      'an empty box with no order history opens nothing over the page',
+    );
+    assert.equal(search.getAttribute('aria-expanded'), 'false');
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value').set;
+      setValue.call(search, 'a');
+      search.dispatchEvent(new dom.Event('input', { bubbles: true }));
+      await settle();
+    });
+    const options = [...navigation.querySelectorAll('#search-suggestion-list [role="option"]')];
+    assert.ok(options.length > 0, 'typing lists suggestions');
+    assert.ok(options.length <= 6, 'at most six suggestions, the rest behind "Lihat semua"');
+    assert.ok(
+      options.every((option) => option.querySelector('.suggestion-thumb .bam-product-media')),
+      'each suggestion shows the product photo, not a repeated search icon',
+    );
+    const seeAll = navigation.querySelector('.search-see-all');
+    assert.ok(seeAll, 'a typed search offers all results');
+    assert.match(seeAll.getAttribute('href'), /^#\/cari\?q=a$/);
+    assert.ok(
+      options.every((option) => option.tabIndex === -1),
+      'suggestions are not separate Tab stops',
+    );
+    const key = (name) =>
+      act(async () => {
+        search.dispatchEvent(new dom.KeyboardEvent('keydown', { key: name, bubbles: true }));
+        await settle();
+      });
+    await key('ArrowDown');
+    assert.equal(search.getAttribute('aria-activedescendant'), 'search-suggestion-0');
+    assert.equal(options[0].getAttribute('aria-selected'), 'true');
+    await key('ArrowUp');
+    assert.equal(
+      search.getAttribute('aria-activedescendant'),
+      'search-suggestion-' + (options.length - 1),
+      'ArrowUp from the first suggestion wraps to the last',
+    );
+    await key('Escape');
+    assert.equal(navigation.querySelector('#search-suggestion-list'), null);
+    assert.equal(search.hasAttribute('aria-activedescendant'), false);
+    await act(async () => {
+      dom.location.hash = '#/pesanan';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
+    assert.equal(search.value, '', 'leaving for a non-search page clears the typed word');
+    await act(async () => {
+      dom.location.hash = '#/cari?q=balado';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
+    assert.equal(search.value, 'balado', 'a search results page shows its own query');
+    await act(async () => {
+      dom.location.hash = '#/';
+      dom.dispatchEvent(new dom.HashChangeEvent('hashchange'));
+      await settle();
+    });
     assert.ok(navigation.querySelector('.secondary-navbar[aria-label="Navigasi belanja"]'));
     const bottom = navigation.querySelector('.mobile-bottom-navigation');
     assert.ok(bottom, 'mobile navigation is present for responsive CSS');
@@ -122,6 +188,13 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
     });
     for (const route of ['/keranjang', '/notifikasi', '/akun'])
       assert.ok(navigation.querySelector(`a[href="#${route}"]`));
+    const guestLogin = navigation.querySelector('a.guest-auth-link[href="#/login"]');
+    assert.ok(guestLogin, 'tamu melihat tombol Masuk di header');
+    assert.equal(guestLogin.textContent, 'Masuk');
+    assert.ok(
+      navigation.querySelector('.deliver-to.is-guest'),
+      'label alamat tamu bisa disembunyikan di ponsel',
+    );
     navigationHeight = 165.5;
     dom.dispatchEvent(new dom.Event('resize'));
     assert.equal(height(), '166px', 'a resized header reserves its new height');
@@ -150,6 +223,13 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
     assert.equal(navigation.querySelector('.deliver-popup'), null);
     assert.equal(dom.document.body.style.overflow, '');
     assert.equal(dom.document.activeElement, delivery);
+    await render({ id: 'user-1', role: 'user', name: 'Pembeli Uji' });
+    assert.equal(
+      navigation.querySelector('.guest-auth-link'),
+      null,
+      'pengguna masuk tidak melihat tombol Masuk',
+    );
+    assert.equal(navigation.querySelector('.deliver-to.is-guest'), null);
     await render({
       id: 'buyer-one',
       name: 'Nama Pribadi',
@@ -182,7 +262,7 @@ test('navbar: jarak konten mengikuti perubahan tinggi, menu tetap berfungsi, dan
         cart: {
           store: { storeName: 'Toko Nusantara' },
           date: '2026-11-12',
-          items: [{ id: 'sku', quantity: 2, price: 5000 }],
+          items: [{ id: 'snack-pedas', quantity: 2, price: 5000 }],
         },
       },
     );

@@ -142,7 +142,9 @@ test('calendar shows only assigned dates; print isolates one snapshot and applie
     assert.equal(dom.document.querySelectorAll('.b2b-print-root').length, 1);
     let printed = dom.document.querySelector('.b2b-print-root');
     assert.match(printed.textContent, /TOKO PERTAMA|Barang snapshot/);
-    assert.doesNotMatch(printed.textContent, /TOKO KEDUA|987654321|ALAMAT_RAHASIA|Rp|Bayar|Harga/);
+    assert.doesNotMatch(printed.textContent, /TOKO KEDUA|987654321|Rp|Bayar|Harga|harga/);
+    assert.match(printed.textContent, /ALAMAT_RAHASIA/, 'the delivery address is printed');
+    assert.match(printed.textContent, /2 box/);
     assert.match(printed.querySelector('style').textContent, /210mm 297mm/);
     await act(async () => dom.dispatchEvent(new dom.Event('afterprint')));
     assert.equal(dom.document.querySelector('.b2b-print-root'), null);

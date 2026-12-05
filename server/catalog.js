@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { products } from '../src/data/products.js';
 import { productDraft, slug } from '../src/data/adminEditor.js';
 import { masterSnapshot } from '../src/data/catalogMasters.js';
@@ -5,6 +6,8 @@ import { validCatalogColor } from '../src/data/catalogColors.js';
 import { isCategoryIcon } from '../src/data/categoryIcons.js';
 import { packagingValues, packagingErrors, variantKey } from '../src/data/productPackaging.js';
 import { MAX_PRODUCT_PHOTOS } from '../src/data/productPhotos.js';
+
+export const CATALOG_PHOTO_PATH = /^\/api\/catalog\/photos\/([a-f0-9]{64})\.(jpg|png|webp)$/;
 
 export class CatalogError extends Error {
   constructor(message, status = 422, code = 'validation_error') {
@@ -25,6 +28,8 @@ const text = (value, limit, label, optional = false) => {
 };
 export function photo(value) {
   if (value === '') return '';
+  // A photo already stored by the catalog (checked against catalog_photos when saving).
+  if (typeof value === 'string' && CATALOG_PHOTO_PATH.test(value)) return value;
   if (typeof value !== 'string' || value.length > 1400000) fail('Foto maksimal 1 MB.');
   const match = value.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
   if (!match) fail('Foto harus JPG, PNG, atau WebP.');
@@ -63,6 +68,73 @@ function entries(value, maximum, label, allowEmpty = false) {
   });
   return value;
 }
+// Photos are stored once each in catalog_photos (keyed by the SHA-256 of their bytes). The
+// catalog rows keep only the photo's URL, so reading the catalog never loads photo bytes and
+// browsers download each photo once and cache it. Admin saves send new photos as data URLs;
+// the server stores them and keeps the URL.
+const PHOTO_DATA = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+const PHOTO_EXTENSION = { png: 'png', jpeg: 'jpg', webp: 'webp' };
+
+// Apply `map` to every photo field of a catalog snapshot or admin save payload.
+export function mapCatalogPhotos(value, map) {
+  if (!value || typeof value !== 'object') return value;
+  const each = (entry, fields) =>
+    entry && typeof entry === 'object'
+      ? Object.fromEntries(
+          Object.entries(entry).map(([key, item]) => [key, fields[key] ? fields[key](item) : item]),
+        )
+      : entry;
+  const one = (item) => (typeof item === 'string' && item ? map(item) : item);
+  const gallery = (items) =>
+    Array.isArray(items) ? items.map((entry) => each(entry, { src: one })) : items;
+  const result = { ...value };
+  if (value.masters && typeof value.masters === 'object')
+    result.masters = {
+      ...value.masters,
+      suppliers: Array.isArray(value.masters.suppliers)
+        ? value.masters.suppliers.map((entry) => each(entry, { logo: one }))
+        : value.masters.suppliers,
+      brands: Array.isArray(value.masters.brands)
+        ? value.masters.brands.map((entry) => each(entry, { logo: one }))
+        : value.masters.brands,
+    };
+  if (Array.isArray(value.edits))
+    result.edits = value.edits.map((draft) =>
+      each(draft, {
+        image: one,
+        gallery,
+        variants: (variants) =>
+          Array.isArray(variants)
+            ? variants.map((variant) => each(variant, { gallery }))
+            : variants,
+      }),
+    );
+  return result;
+}
+
+function photoAsset(dataUrl) {
+  const match = PHOTO_DATA.exec(dataUrl);
+  if (!match) return null;
+  const bytes = Buffer.from(match[3], 'base64');
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  return {
+    hash,
+    contentType: match[1],
+    bytes,
+    dataUrl,
+    path: `/api/catalog/photos/${hash}.${PHOTO_EXTENSION[match[2]]}`,
+  };
+}
+/** True when any catalog row still holds an inline data URL (databases from before 0025). */
+const INLINE_PHOTO = '%data:image/%';
+
+/** JSON with object keys sorted, so the same data compares equal whatever the key order. */
+const stableJson = (value) =>
+  JSON.stringify(value, (key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : item,
+  );
 export function normalizeCatalog(input, current = null) {
   try {
     if (input?.version !== 1 || !input.masters) fail('Format katalog tidak valid.');
@@ -171,6 +243,18 @@ export function normalizeCatalog(input, current = null) {
         const combination = variantKey({ ...variant, ...packaging });
         if (sizes.has(combination)) fail('Kombinasi ukuran dan kemasan produk duplikat.');
         sizes.add(combination);
+        // A packaging can come from another PT than the product (e.g. renceng from a
+        // distributor, dus from the maker). Empty = the product's PT.
+        // Older clients omit the field: keep what was saved rather than dropping it.
+        const variantSupplier =
+          variant.supplierId === undefined ? previous?.supplierId : variant.supplierId;
+        const ownSupplier =
+          variantSupplier && variantSupplier !== draft.supplierId ? variantSupplier : '';
+        if (
+          ownSupplier &&
+          (!supplierIds.has(ownSupplier) || !brand.supplierIds.includes(ownSupplier))
+        )
+          fail('PT pemasok kemasan harus terhubung dengan merek produk.');
         if (
           !Number.isSafeInteger(price) ||
           price <= 0 ||
@@ -190,6 +274,7 @@ export function normalizeCatalog(input, current = null) {
           packsPerBox: packaging.packsPerBox ? String(packaging.packsPerBox) : '',
           price: String(price),
           oldPrice: oldPrice ? String(oldPrice) : '',
+          ...(ownSupplier ? { supplierId: ownSupplier } : {}),
           ...(ownGallery !== undefined ? { gallery: gallery(ownGallery) } : {}),
         };
       });
@@ -328,6 +413,73 @@ export class CatalogRepository {
         throw error;
       }
     }
+    db.exec(`CREATE TABLE IF NOT EXISTS catalog_photos (
+      hash TEXT PRIMARY KEY, content_type TEXT NOT NULL, bytes BLOB NOT NULL, created_at INTEGER NOT NULL)`);
+    this.moveInlinePhotos();
+  }
+  /** Store data-URL photos in catalog_photos; returns `value` with photo URLs only. */
+  storePhotos(value) {
+    const insert = this.db.prepare(
+      'INSERT OR IGNORE INTO catalog_photos(hash,content_type,bytes,created_at) VALUES(?,?,?,?)',
+    );
+    const store = (src) => {
+      const asset = photoAsset(src);
+      if (!asset) return src;
+      insert.run(asset.hash, asset.contentType, asset.bytes, Date.now());
+      return asset.path;
+    };
+    return mapCatalogPhotos(value, store);
+  }
+  /**
+   * Databases from before photos had their own table keep every photo inline in the catalog
+   * rows. Move them once, in place: IDs, order, prices and the catalog revision stay the same,
+   * and the public photo URLs do not change (they were already derived from the same hash).
+   */
+  moveInlinePhotos() {
+    const db = this.db;
+    const inline = db
+      .prepare(
+        `SELECT 1 FROM catalog_products WHERE data LIKE ?1 UNION ALL
+         SELECT 1 FROM catalog_suppliers WHERE data LIKE ?1 UNION ALL
+         SELECT 1 FROM catalog_brands WHERE logo LIKE ?1 LIMIT 1`,
+      )
+      .get(INLINE_PHOTO);
+    if (!inline) return;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const store = (src) => this.storePhotos({ edits: [{ image: src }] }).edits[0].image;
+      const gallery = (items) =>
+        Array.isArray(items)
+          ? items.map((entry) => (entry?.src ? { ...entry, src: store(entry.src) } : entry))
+          : items;
+      for (const row of db.prepare('SELECT id,data FROM catalog_products').all()) {
+        const data = JSON.parse(row.data);
+        if (data.image) data.image = store(data.image);
+        data.gallery = gallery(data.gallery);
+        if (data.variantPhotos)
+          data.variantPhotos = Object.fromEntries(
+            Object.entries(data.variantPhotos).map(([key, items]) => [key, gallery(items)]),
+          );
+        db.prepare('UPDATE catalog_products SET data=? WHERE id=?').run(
+          JSON.stringify(data),
+          row.id,
+        );
+      }
+      for (const row of db.prepare('SELECT id,data FROM catalog_suppliers').all()) {
+        const data = JSON.parse(row.data);
+        if (data.logo) data.logo = store(data.logo);
+        db.prepare('UPDATE catalog_suppliers SET data=? WHERE id=?').run(
+          JSON.stringify(data),
+          row.id,
+        );
+      }
+      for (const row of db.prepare("SELECT id,logo FROM catalog_brands WHERE logo!=''").all())
+        db.prepare('UPDATE catalog_brands SET logo=? WHERE id=?').run(store(row.logo), row.id);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   }
   snapshot() {
     const db = this.db;
@@ -363,7 +515,7 @@ export class CatalogRepository {
       .prepare('SELECT data FROM catalog_products ORDER BY position')
       .all()
       .map((row) => {
-        const { variantPhotos = {}, ...draft } = JSON.parse(row.data);
+        const { variantPhotos = {}, variantSuppliers = {}, ...draft } = JSON.parse(row.data);
         const brand = brands.find((entry) => entry.id === draft.brandId);
         return {
           ...draft,
@@ -384,6 +536,7 @@ export class CatalogRepository {
               packsPerBox: variant.packs_per_box ? String(variant.packs_per_box) : '',
               price: String(variant.price),
               oldPrice: variant.old_price ? String(variant.old_price) : '',
+              ...(variantSuppliers[variant.id] ? { supplierId: variantSuppliers[variant.id] } : {}),
               ...(Array.isArray(variantPhotos[variant.id])
                 ? { gallery: variantPhotos[variant.id] }
                 : {}),
@@ -396,6 +549,7 @@ export class CatalogRepository {
         packaging: true,
         gallery: true,
         brandPhotos: true,
+        variantSuppliers: true,
         sharedCarts: this.workflowEnabled === true,
         orderSearch: this.workflowEnabled === true,
         b2bStoreMaintenance: this.workflowEnabled === true,
@@ -456,6 +610,11 @@ export class CatalogRepository {
           .filter((variant) => Array.isArray(variant.gallery))
           .map((variant) => [variant.id, variant.gallery]),
       );
+      data.variantSuppliers = Object.fromEntries(
+        variants
+          .filter((variant) => variant.supplierId)
+          .map((variant) => [variant.id, variant.supplierId]),
+      );
       db.prepare('INSERT INTO catalog_products VALUES(?,?,?,?,?,?,?)').run(
         draft.groupId,
         draft.supplierId,
@@ -482,7 +641,28 @@ export class CatalogRepository {
       });
     });
   }
-  save(input) {
+  /** The catalog for browsers. Photos are already URLs; kept as a seam for the routes. */
+  publicSnapshot(snapshot = this.snapshot()) {
+    return snapshot;
+  }
+  /** `value` with stored photo URLs replaced by data URLs (exports and tests). */
+  withInlinePhotos(value) {
+    return mapCatalogPhotos(value, (src) => {
+      const match = CATALOG_PHOTO_PATH.exec(src);
+      const file = match && this.photoFile(match[1]);
+      return file ? `data:${file.contentType};base64,${file.bytes.toString('base64')}` : src;
+    });
+  }
+  photoFile(hash) {
+    const row = this.db
+      .prepare('SELECT hash,content_type,bytes FROM catalog_photos WHERE hash=?')
+      .get(hash);
+    return row
+      ? { hash: row.hash, contentType: row.content_type, bytes: Buffer.from(row.bytes) }
+      : null;
+  }
+  /** lockMasters: catalog staff may change products only, not suppliers, brands or categories. */
+  save(input, { lockMasters = false } = {}) {
     const db = this.db;
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -493,7 +673,25 @@ export class CatalogRepository {
           409,
           'catalog_conflict',
         );
-      const next = normalizeCatalog(input, current);
+      // The admin form sends back the photo URLs it received; each must be a stored photo.
+      const known = this.db.prepare('SELECT 1 FROM catalog_photos WHERE hash=?');
+      mapCatalogPhotos(input, (value) => {
+        const match = CATALOG_PHOTO_PATH.exec(value);
+        if (match && !known.get(match[1]))
+          throw new CatalogError(
+            'Foto lama tidak ditemukan di katalog. Muat ulang halaman lalu simpan lagi.',
+            409,
+            'photo_missing',
+          );
+        return value;
+      });
+      const next = this.storePhotos(normalizeCatalog(input, current));
+      if (lockMasters && stableJson(next.masters) !== stableJson(current.masters))
+        throw new CatalogError(
+          'Akun staf katalog hanya bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.',
+          403,
+          'forbidden',
+        );
       this.write(next);
       this.afterWrite?.();
       db.prepare('UPDATE catalog_meta SET revision=revision+1 WHERE id=1').run();

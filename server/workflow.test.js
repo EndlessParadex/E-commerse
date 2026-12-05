@@ -287,7 +287,7 @@ test('stok publik: terjual hanya pesanan selesai, stok tertahan terpisah dan isi
       courier: 'Kurir COD',
       trackingNumber: 'COD-001',
     });
-    app.workflow.update(admin, cod.id, { action: 'complete', revision: 3 });
+    app.workflow.update(admin, cod.id, { action: 'complete', revision: 3, received: cod.total });
     assert.equal(app.workflow.stock().stock[key].soldUnits, 24);
     assert.equal(app.workflow.stock().stock[key].available, 499);
     const payload = (await request(app, 'GET', '/api/inventory', undefined, null)).body;

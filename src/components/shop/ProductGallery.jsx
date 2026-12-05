@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { productGallery } from '../../data/productGallery';
 import ProductImage from './ProductImage';
 import './ProductGallery.css';
-import { productColorStyle } from '../../data/catalogColors';
 import { purchaseProductName } from '../../data/packagingPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 function GalleryMedia({ product, entry, thumbnail = false }) {
   const { profile: companyProfile } = useCompany();
@@ -38,7 +38,7 @@ function GalleryMedia({ product, entry, thumbnail = false }) {
             {!thumbnail && <span className="gallery-demo-name">{product.baseName}</span>}
           </>
         )}
-        <span className="gallery-demo-size">{product.sizeLabel}</span>
+        <span className="gallery-demo-size">{displaySize(product.sizeLabel)}</span>
       </div>
     </div>
   );
@@ -63,7 +63,8 @@ export default function ProductGallery({ product }) {
   const selected = entries[activeIndex];
   return (
     <section className="product-gallery" aria-label="Galeri gambar produk">
-      <div className={'detail-image ' + product.color} style={productColorStyle(product.color)}>
+      {/* Real photos are packshots on white; the colour gradient is only for placeholders. */}
+      <div className={'detail-image has-photo ' + product.color}>
         <GalleryMedia product={product} entry={selected} />
         {product.tag && <span className="detail-tag">{product.tag}</span>}
       </div>
@@ -91,10 +92,7 @@ export default function ProductGallery({ product }) {
                   track.scrollLeft = button.offsetLeft + button.offsetWidth - track.clientWidth;
               }}
             >
-              <span
-                className={'gallery-thumbnail-image ' + product.color}
-                style={productColorStyle(product.color)}
-              >
+              <span className={'gallery-thumbnail-image has-photo ' + product.color}>
                 <GalleryMedia product={product} entry={entry} thumbnail />
               </span>
             </button>

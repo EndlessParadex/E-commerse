@@ -1,0 +1,99 @@
+/* Fields keep their form's own spacing (margins in Daftar/Profil, gaps in Checkout). */
+.address-area {
+  container-type: inline-size;
+  display: grid;
+}
+.address-area-row {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+/* Kecamatan and kelurahan side by side only when the form is wide enough to read both. */
+@container (min-width: 520px) {
+  .address-area-row {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+    align-items: start;
+  }
+}
+.checkout-fields .address-area,
+.checkout-fields .address-area-row {
+  gap: 15px;
+}
+/* Same box as the text inputs beside it. The site-wide select theme (themes.css) draws the
+   menu and its arrow; only size and alignment are set here, so both stay consistent. */
+.address-area select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--color-input-border, #cbd5e1);
+  border-radius: 9px;
+  background-color: var(--color-surface, #fff);
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow: hidden;
+}
+.address-area select::picker-icon {
+  margin-inline-start: auto;
+}
+/* The open list is at least as wide as the field it belongs to. */
+@supports (appearance: base-select) {
+  .address-area select:not([multiple]):not([size])::picker(select) {
+    width: anchor-size(width);
+    min-width: anchor-size(width);
+  }
+  /* Group headings (kabupaten, or kecamatan in the kelurahan list): bold, with a line
+     above, so the groups are easy to tell apart on a phone. */
+  .address-area select:not([multiple]):not([size]) optgroup {
+    margin: 6px 0 0;
+    padding: 10px 4px 2px;
+    border: 0;
+    border-top: 1px solid var(--color-border, #e2e8f0);
+    border-radius: 0;
+    color: var(--color-text, #0f172a);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .address-area select:not([multiple]):not([size]) optgroup:first-of-type {
+    margin-top: 4px;
+  }
+  .address-area select:not([multiple]):not([size]) optgroup option {
+    margin-top: 2px;
+    color: var(--color-text, #0f172a);
+    font-size: 0.83rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+}
+.address-area select:focus {
+  outline: 0;
+  border-color: var(--color-focus, #0ea5e9);
+  box-shadow: 0 0 0 3px #0ea5e91a;
+}
+.address-area select:focus-visible {
+  box-shadow: 0 0 0 3px #0ea5e94d;
+}
+.address-area select:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.address-area select[aria-invalid='true'] {
+  border-color: var(--color-danger-bright, #dc2626);
+}
+.address-area-summary {
+  overflow-wrap: anywhere;
+}
+/* Match the neighbouring inputs on larger screens; phones keep 16px so iOS does not zoom. */
+@media (min-width: 761px) {
+  .account-field select,
+  .checkout-field select {
+    font-size: 0.875rem;
+  }
+}

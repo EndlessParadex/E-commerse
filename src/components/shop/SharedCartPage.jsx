@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useShop } from '../../state/useShop';
+import useCompany from '../../state/useCompany';
 import ProductImage from './ProductImage';
 import { products } from '../../data/products';
+import { cartCounts } from '../../data/cartValidation';
 import { rupiah } from './shopPresentation';
 import { cartItemPresentation } from '../../data/cartItemPresentation';
 import './SharedCartPage.css';
@@ -21,11 +23,14 @@ import {
   weekdays,
   eventLabel,
 } from '../../data/sharedCartPresentation';
+import CartPromotion from './CartPromotion';
 import { AdminCartAdd, CartRemove, CartQuantity } from './SharedCartItemControls';
 import AdminCartWorkspace from './AdminCartWorkspace';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export function SharedCartBar() {
   const { shared, setCartMode } = useShop();
+  const fresh = useCompany().profile.newHome === true;
   if (shared?.personal)
     return (
       <aside className="shared-cart-bar" aria-label="Mode belanja pribadi">
@@ -39,6 +44,11 @@ export function SharedCartBar() {
       </aside>
     );
   if (!shared?.enabled) return null;
+  // New look: on the Sales home the visit board is the store picker and already links to
+  // personal shopping, so "belum ada toko dipilih" there only repeats it.
+  const home = ['', '#', '#/'].includes(window.location.hash);
+  if (fresh && home && shared.role === 'sales' && !shared.cart && shared.status !== 'loading')
+    return null;
   return (
     <aside className="shared-cart-bar" aria-label="Toko keranjang aktif">
       <span>
@@ -68,6 +78,10 @@ export function SharedCartBar() {
 export default function SharedCartPage({ adminView = false }) {
   const shop = useShop();
   const { shared } = shop;
+  const cartItems = shared?.cart?.items || [];
+  // SKUs removed from the catalog stay listed until deleted, but block the review request.
+  const counts = cartCounts(cartItems);
+  const unavailableLines = counts.unavailable;
   const [query, setQuery] = useState('');
   const [storeId, setStoreId] = useState(shared.selection.storeId);
   const [date, setDate] = useState(shared.selection.date);
@@ -448,7 +462,7 @@ export default function SharedCartPage({ adminView = false }) {
                       )}
                     </div>
                     <p className="shared-cart-overview">
-                      {cart.items.length} SKU · {shop.quantity} kemasan
+                      {counts.lines} SKU · {counts.packages} kemasan
                       <span className={'shared-cart-status status-' + cart.status}>
                         {cart.status === 'open'
                           ? cart.reviewRequested
@@ -487,7 +501,8 @@ export default function SharedCartPage({ adminView = false }) {
               ) : (
                 <SharedStoreCartHeader
                   cart={cart}
-                  quantity={shop.quantity}
+                  lines={counts.lines}
+                  quantity={counts.packages}
                   frozen={frozen}
                   selectingStore={selectingStore}
                   onSwitchStore={() => setStoreModalOpen(true)}
@@ -564,19 +579,19 @@ export default function SharedCartPage({ adminView = false }) {
                                 }
                               >
                                 <div className="shared-item-identity">
-                                  <div
-                                    className={'shared-item-photo ' + (display.product.color || '')}
-                                  >
+                                  <div className="shared-item-photo">
                                     <ProductImage product={display.product} variant="thumbnail" />
                                   </div>
                                   <div className="shared-item-copy">
                                     <h3>
                                       {display.detailHref ? (
                                         <a href={display.detailHref}>
-                                          {display.name} {display.sizeLabel}
+                                          {display.name} {displaySize(display.sizeLabel)}
                                         </a>
                                       ) : (
-                                        [display.name, display.sizeLabel].filter(Boolean).join(' ')
+                                        [display.name, displaySize(display.sizeLabel)]
+                                          .filter(Boolean)
+                                          .join(' ')
                                       )}
                                     </h3>
                                     <div className="shared-item-meta">
@@ -617,6 +632,26 @@ export default function SharedCartPage({ adminView = false }) {
                                       <strong>{rupiah(item.price)}</strong> /{' '}
                                       {item.packaging?.packagingType || 'kemasan'}
                                     </span>
+                                    <CartPromotion
+                                      variantId={item.id}
+                                      quantity={item.quantity}
+                                      name={[display.name, displaySize(display.sizeLabel)]
+                                        .filter(Boolean)
+                                        .join(' ')}
+                                      unit={item.packaging?.packagingType || 'kemasan'}
+                                      maximum={current ? shop.stockFor(current).maximum : undefined}
+                                      onAdd={
+                                        cart.canEdit && shared.canEdit
+                                          ? (more) =>
+                                              shared.mutate(
+                                                'set',
+                                                item.id,
+                                                item.quantity + more,
+                                                cart.revision,
+                                              )
+                                          : undefined
+                                      }
+                                    />
                                   </div>
                                 </div>
                                 <div className="shared-item-controls">
@@ -667,7 +702,7 @@ export default function SharedCartPage({ adminView = false }) {
                     <aside className="shared-cart-summary">
                       <h2>Ringkasan keranjang</h2>
                       <p>
-                        {cart.items.length} SKU · {shop.quantity} kemasan
+                        {counts.lines} SKU · {counts.packages} kemasan
                       </p>
                       <p>
                         Subtotal barang <strong>{rupiah(shop.subtotal)}</strong>
@@ -680,14 +715,27 @@ export default function SharedCartPage({ adminView = false }) {
                               memfinalisasi. Jika isi keranjang berubah, ajukan kembali.
                             </p>
                           ) : (
-                            <button
-                              type="button"
-                              className="shop-primary shared-request-review"
-                              disabled={!shared.canEdit || !cart.items.length}
-                              onClick={() => void shared.mutate('request_review')}
-                            >
-                              Ajukan keranjang ke Admin →
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="shop-primary shared-request-review"
+                                disabled={
+                                  !shared.canEdit || !cart.items.length || unavailableLines > 0
+                                }
+                                aria-describedby={
+                                  unavailableLines > 0 ? 'shared-request-blocked' : undefined
+                                }
+                                onClick={() => void shared.mutate('request_review')}
+                              >
+                                Ajukan keranjang ke Admin →
+                              </button>
+                              {unavailableLines > 0 && (
+                                <p className="shop-warning" id="shared-request-blocked">
+                                  Hapus {unavailableLines} barang yang sudah tidak tersedia sebelum
+                                  mengajukan ke Admin.
+                                </p>
+                              )}
+                            </>
                           )}
                           {shared.role === 'sales' && sharedDraftWhatsAppUrl(cart) && (
                             <a

@@ -10,7 +10,7 @@ import {
   packagingLabel,
   variantKey,
 } from './productPackaging.js';
-import { savedProductPhotos, galleryError, MAX_PRODUCT_PHOTO_LENGTH } from './productPhotos.js';
+import { savedProductPhotos, galleryError, isProductPhotoSource } from './productPhotos.js';
 
 export const CATALOG_STORAGE_KEY = 'bam.admin.catalog.v1';
 export const slug = (value) =>
@@ -30,6 +30,7 @@ export const emptyVariant = () => ({
   packsPerBox: '',
   price: '',
   oldPrice: '',
+  supplierId: '',
 });
 export function productDraft(groupId, items = products) {
   const variants = items.filter((item) => item.groupId === groupId);
@@ -40,7 +41,11 @@ export function productDraft(groupId, items = products) {
         baseName: first.baseName,
         brand: first.brand,
         brandId: first.brandId,
-        supplierId: suppliers.find((supplier) => supplier.productIds.includes(first.id))?.id || '',
+        // The product's own PT (a packaging may come from another PT, see variant.supplierId).
+        supplierId:
+          first.productSupplierId ||
+          suppliers.find((supplier) => supplier.productIds.includes(first.id))?.id ||
+          '',
         categoryId: first.categoryId,
         subcategoryId: first.subcategoryId,
         description: first.description ?? productDescriptions[groupId] ?? '',
@@ -65,6 +70,7 @@ export function productDraft(groupId, items = products) {
             packsPerBox: pack.packsPerBox ? String(pack.packsPerBox) : '',
             price: String(price),
             oldPrice: oldPrice ? String(oldPrice) : '',
+            supplierId: variant.variantSupplierId || '',
             ...ownPhotos,
           };
         }),
@@ -109,11 +115,7 @@ export function validateDraft(draft, items = products) {
     errors.subcategoryId = 'Pilih subkategori.';
   if (!draft.description.trim() || draft.description.length > 3000)
     errors.description = 'Isi deskripsi produk, maksimal 3.000 karakter.';
-  if (
-    draft.image &&
-    (draft.image.length > MAX_PRODUCT_PHOTO_LENGTH ||
-      !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(draft.image))
-  )
+  if (draft.image && !isProductPhotoSource(draft.image))
     errors.image = 'Gunakan foto JPG, PNG, atau WebP, maksimal 1 MB.';
   if (draft.gallery !== undefined && galleryError(draft.gallery))
     errors.gallery = galleryError(draft.gallery);
@@ -167,6 +169,14 @@ export function validateDraft(draft, items = products) {
       (!Number.isSafeInteger(oldPrice) || oldPrice <= price || oldPrice > 1000000000)
     )
       errors[`${key}.oldPrice`] = 'Harga sebelum diskon harus lebih besar dari harga jual.';
+    if (
+      variant.supplierId &&
+      variant.supplierId !== draft.supplierId &&
+      !brands.some(
+        (brand) => brand.id === draft.brandId && brand.supplierIds.includes(variant.supplierId),
+      )
+    )
+      errors[`${key}.supplierId`] = 'Pilih PT yang terhubung dengan merek produk ini.';
   });
   return errors;
 }
@@ -208,7 +218,8 @@ export function buildVariants(draft, items = products) {
       sizeLabel,
       ...packaging,
       grams: variant.sizeUnit === 'g' ? sizeValue : null,
-      price: Number(variant.price),
+      // null when the visitor is not signed in (the server sends no prices).
+      price: variant.price === null ? null : Number(variant.price),
       oldPrice: Number(variant.oldPrice) || 0,
       // Ratings come from buyer reviews (sent by the server with each product).
       rating: Number(draft.rating ?? original.rating) || 0,
@@ -217,6 +228,10 @@ export function buildVariants(draft, items = products) {
       icon: original.icon || '📦',
       color: draft.color || original.color || 'sky',
       tag: original.tag || '',
+      // Who supplies this packaging: its own PT, or the product's.
+      productSupplierId: draft.supplierId,
+      variantSupplierId:
+        variant.supplierId && variant.supplierId !== draft.supplierId ? variant.supplierId : '',
     };
   });
 }

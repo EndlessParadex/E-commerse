@@ -13,6 +13,8 @@ const empty = () => ({
   skuAvailability: {},
   publishedSales: {},
   canImportPreview: false,
+  // 'status' when the store does not count stock (only available / empty per size).
+  stockMode: 'count',
   loading: true,
   failed: false,
   error: '',
@@ -139,13 +141,16 @@ export async function refreshServerWorkflow() {
   const role = state.role;
   const fetchInventory = async () => {
     try {
-      const payload = await api(role === 'admin' ? '/api/admin/inventory' : '/api/inventory');
+      const payload = await api(
+        role === 'admin' || role === 'catalog' ? '/api/admin/inventory' : '/api/inventory',
+      );
       if (token !== generation) return;
       publish({
         stock: inventory(payload),
         skuAvailability: payload.skuAvailability || {},
         publishedSales: payload.publishedSales || {},
         canImportPreview: payload.canImportPreview === true,
+        stockMode: payload.stockMode === 'status' ? 'status' : 'count',
         inventoryLoading: false,
         inventoryFailed: false,
         inventoryError: '',
@@ -299,7 +304,10 @@ export async function fetchServerOrder(id) {
     return { error: error.message };
   }
 }
-export async function setServerStock(product, amount, revision) {
+/** Status mode: mark a product size available or empty. */
+export const setServerAvailability = (product, inStock, revision) =>
+  setServerStock(product, null, revision, inStock);
+export async function setServerStock(product, amount, revision, inStock) {
   const token = generation;
   try {
     const payload = await api('/api/admin/inventory', {
@@ -307,13 +315,15 @@ export async function setServerStock(product, amount, revision) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         key: `${product.groupId || product.id}:${sizeKey(product)}`,
-        available: amount,
+        ...(typeof inStock === 'boolean' ? { inStock } : { available: amount }),
         revision,
       }),
     });
     if (token !== generation) return { error: 'Akun berubah. Muat ulang data.' };
     publish({
       stock: inventory(payload),
+      skuAvailability: payload.skuAvailability || {},
+      stockMode: payload.stockMode === 'status' ? 'status' : 'count',
       canImportPreview: payload.canImportPreview === true,
       failed: false,
       error: '',
@@ -388,13 +398,20 @@ export async function createServerOrder(input) {
   const body = {
     recipient: input.recipient,
     address: input.address,
+    ...(input.villageCode ? { street: input.street, villageCode: input.villageCode } : {}),
     shippingId: input.shipping.id,
     paymentId: input.payment.id,
     note: input.note || '',
     whatsappNumber: input.whatsappNumber || '',
     whatsappOptIn: input.whatsappOptIn === true,
     items: input.cart
-      .map((item) => ({ id: item.id, quantity: item.quantity, expectedPrice: item.price }))
+      .map((item) => ({
+        id: item.id,
+        quantity: item.quantity,
+        expectedPrice: item.price,
+        // What the cart showed as free; the server stops if it would give something else.
+        ...(Number.isSafeInteger(item.expectedFree) ? { expectedFree: item.expectedFree } : {}),
+      }))
       .sort((a, b) => a.id.localeCompare(b.id)),
   };
   const digest = await crypto.subtle.digest(

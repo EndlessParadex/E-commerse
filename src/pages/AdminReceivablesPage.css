@@ -1,0 +1,223 @@
+.receivables {
+  display: grid;
+  gap: 18px;
+}
+.receivables-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 26px 28px;
+}
+.receivables-hero h2 {
+  margin: 8px 0 6px;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  line-height: 1.1;
+}
+.receivables-hero p {
+  margin: 0;
+  color: #e0f2fe;
+}
+.receivables-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.receivables-hero-chips strong {
+  font-size: 1.25rem;
+}
+.receivables-hero-chips small {
+  color: #e0f2fe;
+}
+.receivables-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.receivables-toolbar input {
+  flex: 1 1 280px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 16px;
+  color: var(--color-text);
+  font: inherit;
+}
+.receivables-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.receivables-filters button {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.receivables-filters button.is-overdue {
+  border-color: #fdba74;
+  color: var(--tone-warn-text);
+}
+.receivables-filters button.is-active {
+  border-color: transparent;
+  background: var(--future-button);
+  color: #ffffff;
+}
+.receivables-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receivables-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.4fr) minmax(130px, 1fr) minmax(150px, 1fr) auto auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border-radius: 20px;
+}
+.receivables-who,
+.receivables-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.receivables-who span,
+.receivables-amount span {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+.receivables-amount strong {
+  font-size: 1.125rem;
+}
+.receivables-due {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+.receivables-due > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.receivables-due.is-overdue {
+  background: var(--tone-warn-soft);
+  color: var(--tone-warn-text);
+}
+.receivables-due.is-ok {
+  background: var(--tone-ok-soft);
+  color: var(--tone-ok-text);
+}
+.receivables-terms {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.receivables-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-link-bright, var(--color-action));
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.receivables-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+}
+.receivables-wa {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #16a34a;
+  border-radius: 12px;
+  color: var(--tone-ok-text);
+}
+.receivables-orders {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+.receivables-orders summary {
+  color: var(--color-link-bright, var(--color-action));
+  font-weight: 700;
+  cursor: pointer;
+}
+.receivables-orders ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.receivables-orders li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.receivables-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+}
+.receivables-empty p,
+.receivables-foot,
+.receivables-none {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.receivables-quick {
+  margin-bottom: 8px;
+}
+.receivables-quick button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .receivables-row {
+    grid-template-columns: 1fr auto;
+  }
+  .receivables-due,
+  .receivables-terms {
+    grid-column: 1;
+  }
+  .receivables-actions {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .receivables-actions .bam-future-button {
+    flex: 1;
+  }
+}

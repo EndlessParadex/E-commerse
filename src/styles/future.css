@@ -1,0 +1,202 @@
+/* BAM "futuristik" building blocks: deep-blue hero banners with bubbles, glass panels, coloured
+   icon tiles and display numbers. Pages opt in by class; nothing here restyles an existing page.
+   Colours follow the chosen accent (--color-action), and dark mode gets its own glass. */
+
+:root {
+  --font-display: 'Space Grotesk', var(--font-main);
+  --future-deep: color-mix(in srgb, var(--color-action) 52%, #031a33);
+  --future-gradient: linear-gradient(
+    135deg,
+    var(--future-deep) 0%,
+    var(--color-action) 62%,
+    color-mix(in srgb, var(--color-action) 86%, #7dd3fc) 100%
+  );
+  --future-button: linear-gradient(135deg, var(--future-deep), var(--color-action));
+  --future-glass: rgba(255, 255, 255, 0.76);
+  --future-glass-strong: rgba(255, 255, 255, 0.9);
+  --future-glass-border: rgba(255, 255, 255, 0.95);
+  --future-glass-blur: 16px;
+  --future-radius: 24px;
+  --future-shadow: 0 18px 40px rgba(15, 45, 95, 0.08);
+  --future-glow: 0 22px 48px color-mix(in srgb, var(--color-action) 30%, transparent);
+  /* Meaning, not decoration: orange = act now, green = fine, blue = in progress, violet = people. */
+  --tone-warn: linear-gradient(135deg, #f97316, #f59e0b);
+  --tone-ok: linear-gradient(135deg, #16a34a, #22c5b9);
+  --tone-info: linear-gradient(135deg, var(--future-deep), var(--color-action));
+  --tone-people: linear-gradient(135deg, #7c3aed, var(--color-action));
+  --tone-warn-text: #9a3412;
+  --tone-warn-soft: #ffedd5;
+  --tone-ok-text: #166534;
+  --tone-ok-soft: #dcfce7;
+}
+:root[data-theme='dark'] {
+  --future-glass: rgba(15, 23, 42, 0.72);
+  --future-glass-strong: rgba(15, 23, 42, 0.88);
+  --future-glass-border: rgba(148, 163, 184, 0.22);
+  --future-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  --tone-warn-text: #fdba74;
+  --tone-warn-soft: rgba(249, 115, 22, 0.16);
+  --tone-ok-text: #86efac;
+  --tone-ok-soft: rgba(22, 163, 74, 0.16);
+}
+
+/* Numbers that matter: totals, prices, counts, codes. */
+.bam-num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Glass panel. Falls back to a near-solid panel where blur is unsupported or too costly. */
+.bam-glass {
+  border: 1px solid var(--future-glass-border);
+  border-radius: var(--future-radius);
+  background: var(--future-glass);
+  box-shadow: var(--future-shadow);
+  backdrop-filter: blur(var(--future-glass-blur));
+  -webkit-backdrop-filter: blur(var(--future-glass-blur));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .bam-glass {
+    background: var(--future-glass-strong);
+  }
+}
+
+/* Deep-blue banner with two slow bubbles; text inside is white on the dark part. */
+.bam-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--future-radius);
+  background: var(--future-gradient);
+  box-shadow: var(--future-glow);
+  color: #ffffff;
+}
+.bam-hero::before,
+.bam-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  animation: bam-bubble 7s ease-in-out infinite;
+}
+.bam-hero::before {
+  width: 220px;
+  height: 220px;
+  top: -90px;
+  right: 8%;
+}
+.bam-hero::after {
+  width: 110px;
+  height: 110px;
+  bottom: -46px;
+  right: 34%;
+  animation-delay: -3s;
+}
+.bam-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e0f2fe;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bam-hero-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* "Live" dot that breathes. */
+.bam-live-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  animation: bam-live 1.8s ease-out infinite;
+}
+
+/* Square icon with a meaning colour: data-tone="warn|ok|info|people". */
+.bam-icon-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--tone-info);
+  color: #ffffff;
+}
+.bam-icon-tile[data-tone='warn'] {
+  background: var(--tone-warn);
+}
+.bam-icon-tile[data-tone='ok'] {
+  background: var(--tone-ok);
+}
+.bam-icon-tile[data-tone='people'] {
+  background: var(--tone-people);
+}
+
+/* Primary action in the new style. */
+.bam-future-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--future-button);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--color-action) 28%, transparent);
+  cursor: pointer;
+}
+.bam-future-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@keyframes bam-bubble {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+@keyframes bam-live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+/* "Latar bergerak" off, device reduced motion, or interface motion off: everything stands still
+   (the last two are already covered globally; this adds the background-motion switch). */
+:root[data-appearance-bg-motion='off'] .bam-hero::before,
+:root[data-appearance-bg-motion='off'] .bam-hero::after,
+:root[data-appearance-bg-motion='off'] .bam-live-dot {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bam-hero::before,
+  .bam-hero::after,
+  .bam-live-dot {
+    animation: none;
+  }
+}

@@ -419,8 +419,12 @@
   gap: 7px;
 }
 .orders-card-actions :is(a, button) {
-  display: inline-grid;
-  place-items: center;
+  /* Flex, not grid: in a grid the label and its arrow became two rows ("Lihat detail" / "→"). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
   min-height: 39px;
   border-radius: 9px;
   padding: 8px 12px;

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { logUnexpectedError } from './errorLogging.js';
 import { invoiceFilename, invoicePaymentStatus, renderInvoicePdf } from './invoicePdf.js';
+import { shortOrderNumber } from '../src/data/orderListPresentation.js';
 
 const finalized = (order) => order.commerceVersion !== 31 || order.shipping?.quoted === true;
 const invoiceStage = (order, kind) => {
@@ -10,20 +11,27 @@ const invoiceStage = (order, kind) => {
     : '';
 };
 // Events that already deliver an invoice do not also send a separate update.
-const updates = {
-  quoteReady: (order) => 'Total akhir ' + money(order.total) + ' siap Anda setujui.',
-  paymentReminder: () => 'Batas waktu pesanan segera berakhir.',
+// One sentence per event for the WhatsApp order_update template ({{3}}). The template greets
+// the buyer as "Bapak/Ibu", so these stay formal. Meta allows no line breaks in a value.
+const withReason = (text, reason) => {
+  const detail = String(reason || '').trim();
+  return detail ? `${text} Alasan: ${detail}` : text;
+};
+export const orderUpdateNotes = {
+  quoteReady: (order) => 'Total akhir ' + money(order.total) + ' menunggu persetujuan Bapak/Ibu.',
+  paymentReminder: () => 'Batas waktu pesanan ini segera berakhir. Mohon segera ditindaklanjuti.',
   proofRejected: (order) =>
-    'Bukti pembayaran perlu diperbaiki. ' + (order.payment.proof?.reason || ''),
+    withReason('Bukti pembayaran perlu diperbaiki.', order.payment.proof?.reason),
   orderShipped: (order) =>
     order.shipping.driverName
-      ? `Pesanan sedang diantar oleh sopir ${order.shipping.driverName}.`
-      : `Pesanan dikirim dengan ${order.shipping.courier}, nomor resi ${order.shipping.trackingNumber}.`,
-  orderCompleted: () => 'Pesanan telah selesai.',
-  orderCancelled: (order) => 'Pesanan dibatalkan. ' + (order.cancellationReason || ''),
-  paymentExpired: () => 'Batas pembayaran berakhir.',
-  quoteExpired: () => 'Batas persetujuan total berakhir.',
+      ? `Pesanan sedang dalam pengantaran oleh sopir kami, ${order.shipping.driverName}.`
+      : `Pesanan telah dikirim melalui ${order.shipping.courier} dengan nomor resi ${order.shipping.trackingNumber}.`,
+  orderCompleted: () => 'Pesanan telah selesai. Terima kasih atas kepercayaan Bapak/Ibu.',
+  orderCancelled: (order) => withReason('Pesanan dibatalkan.', order.cancellationReason),
+  paymentExpired: () => 'Batas waktu pembayaran telah berakhir.',
+  quoteExpired: () => 'Batas waktu persetujuan total telah berakhir.',
 };
+const updates = orderUpdateNotes;
 const money = (value) => 'Rp ' + value.toLocaleString('id-ID');
 
 export class OrderDelivery {
@@ -112,6 +120,7 @@ export class OrderDelivery {
     if (order.b2b && !this.b2bCanRead?.({ id: row.recipient_id }, order.b2b.storeId))
       return 'store_access_changed';
     if (row.channel === 'invoice_email') {
+      if (!user.email) return 'no_email';
       if (!this.identity.verified(row.recipient_id)) return 'email_unverified';
     } else if (!this.whatsappAllowed(row.recipient_id)) return 'whatsapp_not_allowed';
     if (row.kind.startsWith('invoice_') && ['cancelled', 'expired'].includes(order.status))
@@ -125,10 +134,12 @@ export class OrderDelivery {
   }
   async send(row, order, user) {
     const name = order.b2b?.storeName || order.recipient;
+    // Buyers see the short number everywhere on the site; messages must show the same one.
+    const number = shortOrderNumber(order.id);
     if (row.channel === 'update_whatsapp')
       return this.sender.sendUpdate({
         phone: this.phones.contact(row.recipient_id).phone,
-        parameters: [name, order.id, updates[row.kind](order)],
+        parameters: [name, number, updates[row.kind](order)],
       });
     const pdf = await renderInvoicePdf(order),
       filename = invoiceFilename(order),
@@ -138,12 +149,12 @@ export class OrderDelivery {
         phone: this.phones.contact(row.recipient_id).phone,
         pdf,
         filename,
-        parameters: [name, order.id, money(order.total), status],
+        parameters: [name, number, money(order.total), status],
       });
     const shortName = this.company.snapshot().profile.shortName;
     return this.identity.mailer.send({
       to: user.email,
-      subject: `${shortName} · Faktur pesanan ${order.id}`,
+      subject: `${shortName} · Faktur pesanan ${number}`,
       text: [
         'Faktur pesanan terlampir.',
         order.id,

@@ -205,6 +205,12 @@ export default function StoreInfoPage({ page }) {
       text: 'Rekening tujuan berasal dari pengaturan toko. Bukti transfer tersimpan pada server dan hanya dapat dibuka pemilik pesanan serta admin. Email digunakan untuk verifikasi, pemulihan akun dan pembaruan pesanan. Nomor WhatsApp opsional digunakan toko untuk kontak manual dengan persetujuan Anda.',
     };
   }
+  if (workflowUsesServer)
+    // The preview-era note said no official contact existed; on the live server there is one.
+    configured.privasi.sections[3] = {
+      title: 'Pertanyaan tentang data Anda',
+      text: `Hubungi Admin ${companyProfile.shortName} melalui WhatsApp atau email di halaman Tentang ${companyProfile.shortName} untuk menanyakan atau memperbaiki data akun dan toko Anda.`,
+    };
   // Keep historical order details intact, but explain the actual rules for new orders.
   if (workflowUsesServer && company.commerce?.codOnly === true) {
     configured.pengiriman.intro =
@@ -235,6 +241,10 @@ export default function StoreInfoPage({ page }) {
     };
   }
   if (workflowUsesServer && shop?.shared?.enabled) {
+    configured.privasi.sections[2] = {
+      title: 'Pembayaran, toko, dan kontak',
+      text: `Pesanan toko dibayar COD atau transfer BCA, BRI, atau Mandiri sesuai pilihan di keranjang bersama. Data toko dan keranjang dapat dilihat oleh pembeli toko, Sales yang ditugaskan, dan Admin ${companyProfile.shortName}. Email digunakan untuk verifikasi, pemulihan akun, dan pembaruan pesanan.`,
+    };
     configured.tentang.sections[2] = {
       title: 'Belanja melalui toko',
       text: 'Pembeli dan Sales mengisi keranjang bersama. Admin BAM mengunci dan memeriksa keranjang, lalu membuat pesanan final setelah harga dan stok dipastikan.',
@@ -273,7 +283,7 @@ export default function StoreInfoPage({ page }) {
     </nav>
   );
   // New look (Pengaturan perusahaan → beranda baru) for "Tentang"; switch off for the old page.
-  if (page === 'tentang' && companyProfile.newHome === true) return <AboutPage nav={nav} />;
+  if (page === 'tentang' && companyProfile.newHome === true) return <AboutPage />;
   return (
     <div className="store-info-page">
       <nav className="shop-breadcrumb" aria-label="Breadcrumb">

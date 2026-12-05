@@ -159,12 +159,14 @@
 
 /* New footer (Pengaturan perusahaan → Tampilan beranda). */
 .store-footer--new {
-  margin-top: 88px;
+  margin-top: 48px;
   background: var(--color-surface);
 }
 .store-footer-help {
   max-width: 1200px;
-  margin: -44px auto 0;
+  /* Inside the footer, not overlapping the page above: pages with a coloured or glass
+     background would otherwise show their edge cutting through the band. */
+  margin: 28px auto 0;
   box-sizing: border-box;
   padding: 22px 26px;
   border-radius: 16px;
@@ -249,7 +251,7 @@
 }
 @media (max-width: 1240px) {
   .store-footer-help {
-    margin: -44px 20px 0;
+    margin: 28px 20px 0;
   }
 }
 @media (max-width: 800px) {

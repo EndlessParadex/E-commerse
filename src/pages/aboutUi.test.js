@@ -65,12 +65,16 @@ test('halaman Tentang baru ikut saklar beranda baru: fakta, kontak, kategori, aj
     await render(null);
     assert.equal(container.querySelector('.about-body'), null);
     assert.ok(container.querySelector('.store-info-nav'));
+    assert.equal(container.querySelector('.about-brands'), null);
 
     // Switch on, facts not filled in: only the catalog fact is shown.
     await company(2, { newHome: true });
     await render(null);
     assert.ok(container.querySelector('.about-body'));
-    assert.ok(container.querySelector('.store-info-nav'), 'the side menu stays');
+    assert.equal(container.querySelector('.store-info-nav'), null, 'no side menu on the new page');
+    const brand = container.querySelector('.about-brands a');
+    assert.ok(brand, 'brands sold are listed');
+    assert.match(brand.getAttribute('href'), /^#\/pemasok\/.+merek=/);
     assert.equal(container.querySelectorAll('h1').length, 1);
     const facts = () =>
       [...container.querySelectorAll('.about-facts dt')].map((n) => n.textContent);

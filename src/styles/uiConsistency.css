@@ -121,3 +121,48 @@
     scroll-behavior: auto;
   }
 }
+
+/* Phones. iOS zooms the whole page into any field whose text is under 16px, which on Order
+   Cepat happens on every quantity tap; and touch targets need 44px (WCAG 2.5.5). */
+@media (max-width: 800px) {
+  .page-main
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
+          [type='file']
+        ),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+  }
+  .page-main
+    :is(
+      .orders-filter-primary button,
+      .orders-more-filters-toggle,
+      .sales-board-filters button,
+      .sales-board-pagination button,
+      .sales-board-register,
+      .shared-pagination button,
+      .shared-switch-store,
+      .shared-store-header-refresh,
+      .auth-add-email,
+      .cart-cancel,
+      .bam-button-danger,
+      .admin-ops-action,
+      .admin-photo-missing,
+      .admin-pager-step,
+      .admin-pager-number,
+      .admin-scope-tabs button,
+      .admin-view-switch button,
+      .notification-filters button,
+      .add-product-button
+    ) {
+    /* A floor only: it can make a control taller, never smaller, so it is safe to win over the
+       older per-page heights (36–43px) written before this rule existed. */
+    min-height: var(--bam-ui-control-min-height) !important;
+  }
+  .page-main .nh-promo-nav button {
+    width: var(--bam-ui-control-min-height);
+    height: var(--bam-ui-control-min-height);
+  }
+}

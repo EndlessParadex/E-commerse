@@ -166,3 +166,26 @@
     height: var(--bam-ui-control-min-height);
   }
 }
+
+/* One page title size on the store. Before this, page titles ranged from 28px to 39px
+   (Keranjang 32, Pesanan 34.4, Akun 36, Katalog 38.9…). Kept apart: the guest home hero,
+   the product name on a product page and the sign-in card title, which have their own role.
+   The ids in :not() also lift this rule above the older per-page sizes without !important. */
+.page-main--store h1:not(#nh-hero-title, #product-detail-title, #auth-title) {
+  font-size: var(--bam-ui-title-size);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+:root {
+  --bam-ui-title-size: clamp(1.625rem, 1.1rem + 1.4vw, 2rem);
+}
+
+/* One look for the main action button, on the store and in admin. There were eight: heights
+   44–46px, corners 9–12px, weights 400–800 and sizes 12.8–16px for the same job. */
+:is(.page-main :is(.shop-primary, .nh-button--primary, .admin-primary), .guest-gate-button) {
+  box-sizing: border-box;
+  min-height: 46px !important;
+  border-radius: var(--bam-ui-radius-control) !important;
+  font-size: 0.9375rem !important;
+  font-weight: 700 !important;
+}

@@ -212,16 +212,6 @@
   gap: 32px 40px;
   padding-top: 36px;
 }
-.store-footer-badge {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 4px 10px;
-  border-radius: 14px;
-  background: var(--color-success-pill, #dcfce7);
-  color: var(--color-success-text, #166534);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
 .store-footer-reach {
   display: flex;
   flex-direction: column;

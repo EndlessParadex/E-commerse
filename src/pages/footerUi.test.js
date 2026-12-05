@@ -364,10 +364,7 @@ test('footer baru mengikuti saklar beranda baru: WhatsApp, jam, wilayah antar', 
       container.querySelector('.store-footer-identity p').textContent,
       'Distributor grosir kebutuhan toko di Belitung.',
     );
-    assert.equal(
-      container.querySelector('.store-footer-badge').textContent,
-      'Bayar di tempat (COD)',
-    );
+    assert.equal(container.querySelector('.store-footer-badge'), null, 'no COD badge');
     assert.ok(container.querySelector('a[href="#/cari?q=&promo=1"]'));
     assert.ok(container.querySelector('button[aria-label="Lihat profil Bryan"]'), 'credit kept');
 

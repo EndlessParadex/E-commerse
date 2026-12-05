@@ -195,9 +195,10 @@ export function renderInvoicePdf(order) {
 
     if (doc.y > 680) doc.addPage();
     summaryRow(doc, 'Subtotal barang', rupiah(order.subtotal));
-    if (savings > 0) summaryRow(doc, 'Total hemat', rupiah(savings));
     summaryRow(doc, 'Ongkir', shipping.cost ? rupiah(shipping.cost) : 'Gratis');
     summaryRow(doc, 'Total pembayaran', rupiah(order.total), true);
+    // After the total, so nobody reads it as still to be subtracted.
+    if (savings > 0) summaryRow(doc, 'Anda hemat (sudah termasuk)', rupiah(savings));
 
     if (order.note) {
       doc.y += 8;

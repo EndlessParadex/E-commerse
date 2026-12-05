@@ -119,11 +119,13 @@ export default function OrderInvoice({ order }) {
                 <td className="invoice-product">
                   <strong>{item.name}</strong>
                 </td>
-                <td className="invoice-quantity">{item.quantity}</td>
-                <td className="invoice-money">
+                <td className="invoice-quantity" data-label="Qty">
+                  {item.quantity}
+                </td>
+                <td className="invoice-money" data-label="Harga satuan">
                   {rupiah(invoiceDiscount(item)?.oldPrice || item.price)}
                 </td>
-                <td className="invoice-discount">
+                <td className="invoice-discount" data-label="Diskon">
                   {invoiceDiscount(item) ? (
                     <span className="invoice-discount-details">
                       <strong>−{invoiceDiscount(item).percentage}%</strong>
@@ -133,7 +135,9 @@ export default function OrderInvoice({ order }) {
                     <span className="invoice-no-discount">—</span>
                   )}
                 </td>
-                <td className="invoice-money">{rupiah(item.price * item.quantity)}</td>
+                <td className="invoice-money invoice-line-total" data-label="Subtotal">
+                  {rupiah(item.price * item.quantity)}
+                </td>
               </tr>
             ))}
             {order.items.filter(freeOf).map((item) => (
@@ -145,12 +149,18 @@ export default function OrderInvoice({ order }) {
                     Gratis promo{item.promotion?.label ? ' · ' + item.promotion.label : ''}
                   </small>
                 </td>
-                <td className="invoice-quantity">{freeOf(item)}</td>
-                <td className="invoice-money">{rupiah(0)}</td>
-                <td className="invoice-discount">
+                <td className="invoice-quantity" data-label="Qty">
+                  {freeOf(item)}
+                </td>
+                <td className="invoice-money" data-label="Harga satuan">
+                  {rupiah(0)}
+                </td>
+                <td className="invoice-discount" data-label="Diskon">
                   <span className="invoice-no-discount">—</span>
                 </td>
-                <td className="invoice-money">GRATIS</td>
+                <td className="invoice-money invoice-line-total" data-label="Subtotal">
+                  GRATIS
+                </td>
               </tr>
             ))}
           </tbody>
@@ -162,18 +172,19 @@ export default function OrderInvoice({ order }) {
           <span>Subtotal barang</span>
           <strong>{rupiah(order.subtotal)}</strong>
         </div>
-        {totalSavings > 0 && (
-          <div className="invoice-summary-row invoice-savings">
-            <span>Total hemat</span>
-            <strong>{rupiah(totalSavings)}</strong>
-          </div>
-        )}
         <div className="invoice-grand-total">
           <span>
             {finalized ? (cod ? 'Total pembayaran COD' : 'Total pembayaran') : 'Subtotal sementara'}
           </span>
           <strong>{rupiah(order.total)}</strong>
         </div>
+        {/* After the total, so nobody reads it as still to be subtracted. */}
+        {totalSavings > 0 && (
+          <div className="invoice-summary-row invoice-savings">
+            <span>Anda hemat (sudah termasuk)</span>
+            <strong>{rupiah(totalSavings)}</strong>
+          </div>
+        )}
       </section>
 
       <div className="invoice-payment-notice">

@@ -75,6 +75,15 @@
   display: none;
 }
 @media print {
+  /* The page background and its decorative layers would print as a grey block. */
+  html,
+  body {
+    background: #fff !important;
+  }
+  body::before,
+  body::after {
+    display: none !important;
+  }
   body > *:not(.invoice-print-root) {
     display: none !important;
   }
@@ -611,5 +620,57 @@
 @media print {
   .invoice-free-row td {
     background: none;
+  }
+}
+
+/* Phone screens: each invoice line becomes a small card instead of a squeezed table. */
+@media screen and (max-width: 620px) {
+  .order-invoice .invoice-items,
+  .order-invoice .invoice-items tbody {
+    display: block;
+  }
+  .order-invoice .invoice-items colgroup,
+  .order-invoice .invoice-items thead {
+    display: none;
+  }
+  .order-invoice .invoice-items tr {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0.2rem 0.5rem;
+    padding: 0.65rem 0;
+    border-bottom: 1.3px solid var(--invoice-border);
+  }
+  .order-invoice .invoice-items td,
+  .order-invoice .invoice-items tbody tr:last-child td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .order-invoice .invoice-items .invoice-number {
+    grid-row: span 5;
+    text-align: left;
+  }
+  .order-invoice .invoice-items td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    grid-column: 2;
+  }
+  .order-invoice .invoice-items td[data-label]::before {
+    content: attr(data-label);
+    color: var(--invoice-ink);
+    font-weight: 400;
+  }
+  .order-invoice .invoice-items .invoice-discount-details {
+    display: inline-flex;
+    gap: 0.4rem;
+  }
+  .order-invoice .invoice-items .invoice-line-total {
+    font-weight: 700;
+  }
+  .invoice-grand-total strong {
+    white-space: nowrap;
   }
 }

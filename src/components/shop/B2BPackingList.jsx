@@ -5,6 +5,16 @@ import { PACKING_PAPER, printPageCss } from '../../data/printPaper';
 import './Commerce.css';
 import './B2BPackingList.css';
 import { displaySize } from '../../data/sizeDisplay.js';
+import { dateLabel } from './shopPresentation';
+
+const plannedLabel = (iso) =>
+  new Date(iso + 'T00:00:00+07:00').toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
 
 const formats = PACKING_PAPER;
 export default function B2BPackingList({ order }) {
@@ -47,52 +57,125 @@ export default function B2BPackingList({ order }) {
   const content = (
     <article
       className={'b2b-packing-list' + (format === 'a4' ? '' : ' is-dot-matrix')}
-      aria-label="Daftar barang B2B tanpa harga"
+      aria-label="Faktur barang pesanan toko"
     >
-      <header>
-        <h2>{document.storeName}</h2>
-        <p>Sales: {document.salesNames}</p>
+      <header className="b2b-doc-head">
+        <div className="b2b-doc-seller">
+          <div className="b2b-doc-brand">
+            BAM<span>.</span>
+          </div>
+          {document.seller.name && <strong>{document.seller.name}</strong>}
+          {document.seller.address && <p>{document.seller.address}</p>}
+          {document.seller.phone && <p>{document.seller.phone}</p>}
+        </div>
+        <div className="b2b-doc-title">
+          <span>DAFTAR BARANG DIKIRIM</span>
+          <h2>Faktur barang</h2>
+          {document.orderNumber && (
+            <p>
+              No. <strong>{document.orderNumber}</strong>
+            </p>
+          )}
+          {document.finalizedAt && <p>{dateLabel(document.finalizedAt)}</p>}
+        </div>
       </header>
-      <table>
+      <div className="b2b-doc-parties">
+        <section aria-label="Dikirim kepada">
+          <h3>Dikirim kepada</h3>
+          <strong className="b2b-doc-store">{document.storeName}</strong>
+          {document.storeCode && <p>{document.storeCode}</p>}
+          {document.address && <p>{document.address}</p>}
+        </section>
+        <section aria-label="Pengiriman">
+          <h3>Pengiriman</h3>
+          {document.plannedDate && <p>Rencana kirim: {plannedLabel(document.plannedDate)}</p>}
+          <p>Sales: {document.salesNames}</p>
+        </section>
+      </div>
+      <table className="b2b-doc-items">
+        <colgroup>
+          <col className="b2b-col-number" />
+          <col />
+          <col className="b2b-col-pack" />
+          <col className="b2b-col-qty" />
+          <col className="b2b-col-units" />
+        </colgroup>
         <thead>
           <tr>
-            <th scope="col">Nama barang</th>
-            {packingColumns.map(([key, label]) => (
-              <th scope="col" key={key}>
-                {label}
-              </th>
-            ))}
+            <th scope="col">No.</th>
+            <th scope="col">Barang</th>
+            <th scope="col">Kemasan</th>
+            <th scope="col">Jumlah</th>
+            <th scope="col">Isi total</th>
           </tr>
         </thead>
         <tbody>
           {document.rows.map((row, index) => (
             <tr key={index}>
-              <td>
-                {row.name}
-                {row.size && <span> · {displaySize(row.size)}</span>}
-                {row.contents && <small>{row.contents}</small>}
+              <td className="b2b-doc-number">{index + 1}</td>
+              <td className="b2b-doc-product">
+                {row.brand && <small className="b2b-doc-maker">{row.brand}</small>}
+                <strong>
+                  {row.name}
+                  {row.size && ' · ' + displaySize(row.size)}
+                </strong>
+                {row.free > 0 && <small>Termasuk {row.free} gratis promo</small>}
               </td>
-              {packingColumns.map(([key]) => (
-                <td key={key}>{row.quantities[key] || '—'}</td>
-              ))}
+              <td data-label="Kemasan">
+                {row.unitsPerPackage > 1
+                  ? `${row.packaging} isi ${row.unitsPerPackage}`
+                  : row.packaging}
+              </td>
+              <td data-label="Jumlah" className="b2b-doc-qty">
+                {row.quantity} {row.packaging.toLowerCase()}
+              </td>
+              <td data-label="Isi total">{row.totalUnits} satuan</td>
             </tr>
           ))}
         </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">Total</th>
-            {packingColumns.map(([key]) => (
-              <td key={key}>{document.totals[key]}</td>
-            ))}
-          </tr>
-        </tfoot>
       </table>
-      <p className="b2b-packing-count">Jumlah jenis barang: {document.productCount}</p>
+      <section className="b2b-doc-total" aria-label="Jumlah barang">
+        <p>
+          <span>Total kemasan</span>
+          <strong>
+            {packingColumns
+              .filter(([key]) => document.totals[key] > 0)
+              .map(([key, label]) => `${document.totals[key]} ${label.toLowerCase()}`)
+              .join(' · ')}
+          </strong>
+        </p>
+        <p>
+          <span>Jenis barang</span>
+          <strong>{document.productCount}</strong>
+        </p>
+        <p>
+          <span>Isi total</span>
+          <strong>{document.totalUnits} satuan</strong>
+        </p>
+      </section>
+      {document.note && (
+        <section className="b2b-doc-note">
+          <strong>Catatan</strong>
+          <p>{document.note}</p>
+        </section>
+      )}
+      <section className="b2b-doc-sign" aria-label="Tanda tangan">
+        {['Disiapkan gudang', 'Sopir', 'Diterima toko'].map((label) => (
+          <div key={label}>
+            <span>{label}</span>
+            <small>Nama, tanda tangan{label === 'Diterima toko' ? ' & cap' : ''}</small>
+          </div>
+        ))}
+      </section>
+      <footer className="b2b-doc-foot">
+        Periksa jumlah barang saat diterima. Catat selisih atau kerusakan di dokumen ini, lalu
+        laporkan ke Admin.
+      </footer>
     </article>
   );
   return (
     <details className="confirmation-card b2b-packing-disclosure">
-      <summary>Daftar barang B2B · tanpa harga</summary>
+      <summary>Faktur barang · tanpa harga</summary>
       <div className="b2b-print-controls">
         <label>
           Format kertas
@@ -110,14 +193,14 @@ export default function B2BPackingList({ order }) {
         </label>
         <button
           type="button"
-          className="admin-secondary"
+          className="shop-primary b2b-print-button"
           disabled={printing}
           onClick={() => {
             setPrintError('');
             setPrinting(true);
           }}
         >
-          Cetak / simpan PDF tanpa harga
+          Cetak / simpan PDF
         </button>
       </div>
       <p className="b2b-print-hint">

@@ -31,6 +31,7 @@ test('rekomendasi: dari pesanan akun sendiri, tanpa data pembeli lain', async ()
     assert.equal(fresh.headers['cache-control'], 'private, no-store');
     assert.equal(fresh.body.basis, 'catalog');
     assert.deepEqual(fresh.body.buyAgain, []);
+    assert.deepEqual(fresh.body.buyAgainVariants, []);
     assert.equal(fresh.body.forYou.length, 8);
 
     // "other" buys a snack twice and a beauty product once.
@@ -40,6 +41,8 @@ test('rekomendasi: dari pesanan akun sendiri, tanpa data pembeli lain', async ()
     const mine = (await sharedRequest(app, 'GET', '/api/recommendations', 'other')).body;
     assert.equal(mine.basis, 'history');
     assert.deepEqual(mine.buyAgain, ['snack-pedas', 'skincare-glow']);
+    // The size last ordered, one per "Beli lagi" group.
+    assert.deepEqual(mine.buyAgainVariants, ['snack-pedas', 'skincare-glow']);
     // Not bought yet, same categories first (snack is bought most).
     assert.equal(mine.forYou.includes('snack-pedas'), false);
     assert.deepEqual(mine.forYou.slice(0, 2).sort(), ['cokelat-import', 'kacang-almond']);

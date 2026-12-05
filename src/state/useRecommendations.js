@@ -30,6 +30,16 @@ export default function useRecommendations(userId, limit = 8) {
   return {
     basis: data.basis,
     buyAgain: productsForGroups(data.buyAgain, products, limit),
+    // The SKU (size and packaging) each "Beli lagi" group was last ordered in, for the
+    // shopping list's − / + buttons. A SKU no longer sold falls back to the group's first one.
+    buyAgainItems: (Array.isArray(data.buyAgain) ? data.buyAgain : [])
+      .map(
+        (group, index) =>
+          products.find((item) => item.id === data.buyAgainVariants?.[index]) ||
+          products.find((item) => (item.groupId || item.id) === group),
+      )
+      .filter(Boolean)
+      .slice(0, limit),
     forYou: productsForGroups(data.forYou, products, limit),
   };
 }

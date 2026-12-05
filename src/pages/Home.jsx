@@ -16,6 +16,10 @@ import SupplierSection from '../components/shop/SupplierSection';
 import CategoryShortcuts from '../components/shop/CategoryShortcuts';
 import FeaturedProducts from '../components/shop/FeaturedProducts';
 import B2BHomeExperience from '../components/shop/B2BHomeExperience';
+import NewHome from '../components/shop/NewHome';
+import useCompany from '../state/useCompany';
+import { productVariants } from '../data/products';
+import { promotionOf, usePromotions } from '../data/promotionStore';
 import CatalogSearchDropdown from '../components/shop/CatalogSearchDropdown';
 import SupplierBrandsPage from './SupplierBrandsPage';
 import { brandsForSupplier } from '../data/catalogMasters';
@@ -28,6 +32,9 @@ import './StorefrontHomeRefresh.css';
 
 export default function Home({ catalog = null }) {
   const { addItem, favoriteIds, toggleFavorite, shared, setCartMode } = useShop();
+  // Pengaturan perusahaan → Tampilan beranda. Off (the default) keeps the classic home.
+  const newHome = useCompany().profile.newHome === true;
+  const promotions = usePromotions();
   const b2bHome =
     !catalog && shared?.status === 'ready' && ['sales', 'buyer', 'owner'].includes(shared.role);
   const buyerDashboard = b2bHome && ['buyer', 'owner'].includes(shared.role);
@@ -97,7 +104,9 @@ export default function Home({ catalog = null }) {
           (personalHome ? ' home-landing--personal' : '')
         }
       >
-        {buyerDashboard || salesHome ? (
+        {newHome && !salesHome ? (
+          <NewHome />
+        ) : buyerDashboard || salesHome ? (
           <B2BHomeExperience shared={shared} onCartMode={setCartMode} />
         ) : (
           <>
@@ -134,17 +143,24 @@ export default function Home({ catalog = null }) {
     subcategoryId: sub?.id || '',
     // No price sorting on the storefront (owner's request); old ?urut= links still open.
     sort: 'popular',
+    promo: newHome && catalog.promo === true,
   };
   const href = (next = {}) => catalogHref({ ...scopes, ...next });
   const setFilter = (next) => {
     window.location.assign(href(next));
   };
   const resetHref = catalogHref({ query, sort: scopes.sort });
-  const visible = filterCatalogProducts(scopes);
+  const promoActive = scopes.promo;
+  // "Sedang promo": products with a running promotion on any of their sizes.
+  const onPromo = (product) =>
+    productVariants(product.id).some((variant) => promotionOf(variant.id, promotions));
+  const filtered = (options) =>
+    options.promo ? filterCatalogProducts(options).filter(onPromo) : filterCatalogProducts(options);
+  const visible = filtered(scopes);
   const title = query
     ? `Hasil pencarian “${query}”`
     : brand?.name || supplier?.name || sub?.name || category?.name || 'Semua produk';
-  const count = (next) => filterCatalogProducts({ ...scopes, ...next }).length;
+  const count = (next) => filtered({ ...scopes, ...next }).length;
   // Category and subcategory already show in the Kategori dropdown and the pills; chips are
   // only for supplier and brand, which come from links and have no control on this page.
   const chips = [
@@ -213,6 +229,15 @@ export default function Home({ catalog = null }) {
               <p role="status">
                 <strong>{visible.length}</strong> produk ditemukan
               </p>
+              {newHome && (
+                <a
+                  className="nh-promo-filter"
+                  href={href({ promo: !promoActive })}
+                  aria-current={promoActive ? 'true' : undefined}
+                >
+                  Sedang promo{promoActive ? ' ×' : ''}
+                </a>
+              )}
               {/* One simple choice instead of a filter panel and price sorting. */}
               <CatalogSearchDropdown
                 label="Kategori"

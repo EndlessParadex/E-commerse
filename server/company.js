@@ -46,6 +46,7 @@ export class CompanyRepository {
         showSoldCount: false,
         showExactStock: true,
         stockMode: 'count',
+        newHome: false,
         ...JSON.parse(row.profile),
       },
     };
@@ -60,6 +61,7 @@ export class CompanyRepository {
       ...body.profile,
       showSoldCount: body.profile.showSoldCount ?? current.showSoldCount,
       showExactStock: body.profile.showExactStock ?? current.showExactStock,
+      newHome: body.profile.newHome ?? current.newHome,
     });
     profile.stockMode =
       body.profile.stockMode === undefined

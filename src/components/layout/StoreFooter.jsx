@@ -110,9 +110,6 @@ export default function StoreFooter() {
                 <CompanyBrand />
               </a>
               {summary && <p>{summary}</p>}
-              {companyProfile.codEnabled && (
-                <span className="store-footer-badge">Bayar di tempat (COD)</span>
-              )}
             </div>
             <div className="store-footer-reach">
               <h2>Hubungi kami</h2>

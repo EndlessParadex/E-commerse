@@ -69,8 +69,8 @@
   color: var(--color-link);
 }
 .store-footer-bottom {
-  max-width: 1160px;
-  margin: auto;
+  /* 1160px wide and centred, but never closer than 20px to the screen edge. */
+  margin: 0 max(20px, calc((100% - 1160px) / 2));
   padding: 10px 0;
   border-top: 1px solid var(--color-border-store);
   display: flex;
@@ -163,7 +163,8 @@
   background: var(--color-surface);
 }
 .store-footer-help {
-  max-width: 1200px;
+  /* Same edges as the columns below (1200px container minus its 20px padding). */
+  width: min(1160px, calc(100% - 40px));
   /* Inside the footer, not overlapping the page above: pages with a coloured or glass
      background would otherwise show their edge cutting through the band. */
   margin: 28px auto 0;
@@ -209,7 +210,7 @@
 .store-footer-inner--new {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) repeat(2, minmax(0, 0.8fr));
   gap: 32px 40px;
-  padding-top: 8px;
+  padding-top: 36px;
 }
 .store-footer-badge {
   display: inline-block;
@@ -249,11 +250,6 @@
 .store-footer-inner--new nav a {
   min-height: 36px;
 }
-@media (max-width: 1240px) {
-  .store-footer-help {
-    margin: 28px 20px 0;
-  }
-}
 @media (max-width: 800px) {
   .store-footer-inner--new {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -265,7 +261,11 @@
     margin-top: 24px;
   }
   .store-footer-help {
-    margin: 20px 16px 8px;
+    width: auto;
+    margin: 20px 16px 0;
+  }
+  .store-footer-inner--new {
+    padding-top: 24px;
   }
   .store-footer .store-footer-help a {
     width: 100%;

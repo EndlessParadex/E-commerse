@@ -15,10 +15,16 @@ const item = (type, units, quantity = 2) => ({
     packaging: { packagingType: type, unitsPerPackage: units, sizeLabel: '100g' },
   },
 });
-test('packing list prints only order snapshots and quantities, without any monetary/contact fields', () => {
+test('store goods document prints snapshots, quantities, sender and receiver, but never money', () => {
   const order = {
-    b2b: { storeName: 'Toko contoh', sales: [{ name: 'Sales snapshot' }] },
-    address: 'ALAMAT_RAHASIA',
+    id: 'BAM-ABCDEF12-0000-0000-0000-000000000000',
+    b2b: {
+      storeName: 'Toko contoh',
+      storeCode: 'TKB-000001',
+      date: '2026-12-08',
+      sales: [{ name: 'Sales snapshot' }],
+    },
+    address: 'Alamat toko',
     total: 999888777,
     payment: { groupId: 'cod' },
     seller: { phone: '081234567890' },
@@ -35,10 +41,24 @@ test('packing list prints only order snapshots and quantities, without any monet
   assert.deepEqual(printed.totals, { satuan: 2, pack: 2, box: 2, dus: 2, renceng: 2 });
   assert.equal(printed.rows[2].contents, '1 box = 24 satuan');
   assert.equal(printed.productCount, 1);
-  assert.doesNotMatch(
-    JSON.stringify(printed),
-    /987654321|999888777|ALAMAT_RAHASIA|081234567890|payment|price|discount/,
+  assert.doesNotMatch(JSON.stringify(printed), /987654321|999888777|payment|price|discount|Rp/);
+  // Where the goods go and who sends them travel with the goods.
+  assert.equal(printed.orderNumber, 'BAM-ABCDEF12');
+  assert.equal(printed.address, 'Alamat toko');
+  assert.equal(printed.storeCode, 'TKB-000001');
+  assert.equal(printed.plannedDate, '2026-12-08');
+  assert.equal(printed.seller.phone, '081234567890');
+  assert.deepEqual(
+    printed.rows.map((row) => [row.brand, row.packaging, row.quantity, row.totalUnits]),
+    [
+      ['Merek', 'Satuan', 2, 2],
+      ['Merek', 'Pack', 2, 12],
+      ['Merek', 'Box', 2, 48],
+      ['Merek', 'Dus', 2, 240],
+      ['Merek', 'Renceng', 2, 24],
+    ],
   );
+  assert.equal(printed.totalUnits, 326);
   assert.throws(
     () => b2bPackingList({ ...order, items: [{ id: 'legacy', name: 'Old', quantity: 1 }] }),
     /Snapshot kemasan/,
@@ -87,5 +107,7 @@ test('packing list picks free promotion units together with the paid ones', () =
   assert.equal(printed.totals.dus, 6, '4 paid + 2 free');
   assert.equal(printed.totals.pack, 3);
   assert.deepEqual(printed.rows[0].quantities, { dus: 6 });
+  assert.equal(printed.rows[0].free, 2);
+  assert.equal(printed.rows[0].totalUnits, 720);
   assert.equal(printed.rows[0].contents, '1 dus = 120 satuan · termasuk 2 gratis promo');
 });

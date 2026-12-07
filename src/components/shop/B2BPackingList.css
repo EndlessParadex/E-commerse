@@ -186,37 +186,10 @@
   padding: 8px 12px;
   border: 1px dashed #000;
 }
-.b2b-doc-sign {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-top: 22px;
-  break-inside: avoid;
-}
-.b2b-doc-sign div {
-  display: grid;
-  align-content: space-between;
-  min-height: 92px;
-  padding: 8px 10px;
-  border: 1px solid #000;
-}
-.b2b-doc-sign span {
-  font-weight: 700;
-}
-.b2b-doc-sign small {
-  padding-top: 4px;
-  border-top: 1px dotted #000;
-  font-size: 10px;
-}
-.b2b-doc-foot {
-  margin-top: 14px;
-  font-size: 11px;
-  text-align: center;
-}
 .b2b-packing-list.is-dot-matrix {
   font-family: 'Courier New', monospace;
 }
-.b2b-packing-list.is-dot-matrix :is(.b2b-doc-parties section, .b2b-doc-sign div) {
+.b2b-packing-list.is-dot-matrix .b2b-doc-parties section {
   border-style: dashed;
   border-radius: 0;
 }
@@ -272,12 +245,6 @@
   .b2b-doc-items td[data-label='Isi total'] {
     grid-column: 2 / -1;
   }
-  .b2b-doc-sign {
-    grid-template-columns: 1fr;
-  }
-  .b2b-doc-sign div {
-    min-height: 72px;
-  }
 }
 @media print {
   .b2b-print-root .b2b-packing-list {
@@ -291,12 +258,6 @@
   }
   .b2b-print-root .b2b-doc-parties {
     margin: 3mm 0;
-  }
-  .b2b-print-root .b2b-doc-sign {
-    margin-top: 5mm;
-  }
-  .b2b-print-root .b2b-doc-sign div {
-    min-height: 20mm;
   }
   .b2b-print-root thead {
     display: table-header-group;

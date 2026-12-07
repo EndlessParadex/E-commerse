@@ -159,18 +159,6 @@ export default function B2BPackingList({ order }) {
           <p>{document.note}</p>
         </section>
       )}
-      <section className="b2b-doc-sign" aria-label="Tanda tangan">
-        {['Disiapkan gudang', 'Sopir', 'Diterima toko'].map((label) => (
-          <div key={label}>
-            <span>{label}</span>
-            <small>Nama, tanda tangan{label === 'Diterima toko' ? ' & cap' : ''}</small>
-          </div>
-        ))}
-      </section>
-      <footer className="b2b-doc-foot">
-        Periksa jumlah barang saat diterima. Catat selisih atau kerusakan di dokumen ini, lalu
-        laporkan ke Admin.
-      </footer>
     </article>
   );
   return (

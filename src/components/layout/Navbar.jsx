@@ -20,6 +20,7 @@ import { previouslyOrdered } from '../../data/purchaseHistory';
 import useWorkflow from '../../state/useWorkflow';
 import { roleNavigation, roleNavigationActive } from '../../data/roleNavigation';
 import { PRICE_LOCKED, hasPrice } from '../shop/shopPresentation';
+import { shortDateLabel } from '../../data/sharedCartPresentation';
 
 const Navbar = () => {
   const { profile: companyProfile } = useCompany();
@@ -294,7 +295,9 @@ const Navbar = () => {
               <span className="b2b-active-store-copy">
                 <strong>{activeB2BStore}</strong>
                 <small>
-                  {activeB2BDate ? 'Kirim: ' + activeB2BDate : 'Pilih toko dan periode'}
+                  {activeB2BDate
+                    ? 'Kirim ' + shortDateLabel(activeB2BDate)
+                    : 'Pilih toko dan periode'}
                 </small>
               </span>
               <span aria-hidden="true">⌄</span>

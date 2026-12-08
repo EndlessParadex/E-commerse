@@ -17,6 +17,9 @@ import StoreCardsSelector from './StoreCardsSelector';
 import { storeCartTarget } from '../../data/storeCartTarget';
 import {
   dateLabel,
+  shortDateLabel,
+  savedLabel,
+  clockLabel,
   timeLabel,
   roles,
   todayID,
@@ -27,6 +30,16 @@ import CartPromotion from './CartPromotion';
 import { AdminCartAdd, CartRemove, CartQuantity } from './SharedCartItemControls';
 import AdminCartWorkspace from './AdminCartWorkspace';
 import { displaySize } from '../../data/sizeDisplay.js';
+import './SharedCartField.css';
+
+// Store payment choices. Buyers and Sales pick one before asking Admin to review the cart.
+const PAYMENTS = [
+  { id: 'cod', label: 'COD — Bayar di tempat' },
+  { id: 'transfer-bca', label: 'Transfer BCA' },
+  { id: 'transfer-bri', label: 'Transfer BRI' },
+  { id: 'transfer-mandiri', label: 'Transfer Mandiri' },
+];
+const paymentName = (id) => PAYMENTS.find((option) => option.id === id)?.label || PAYMENTS[0].label;
 
 export function SharedCartBar() {
   const { shared, setCartMode } = useShop();
@@ -86,6 +99,7 @@ export default function SharedCartPage({ adminView = false }) {
   const [storeId, setStoreId] = useState(shared.selection.storeId);
   const [date, setDate] = useState(shared.selection.date);
   const [clearRevision, setClearRevision] = useState(null);
+  const [confirmReview, setConfirmReview] = useState(false);
   const [adminSection, setAdminSection] = useState('queue');
   const [storeModalOpen, setStoreModalOpen] = useState(false);
   const [selectingStore, setSelectingStore] = useState(false);
@@ -122,6 +136,7 @@ export default function SharedCartPage({ adminView = false }) {
     setStoreId(shared.selection.storeId);
     setDate(shared.selection.date);
     setClearRevision(null);
+    setConfirmReview(false);
   }, [shared.selection.storeId, shared.selection.date]);
   const frozen = shared.busy || shared.uncertain || shared.reading;
   const { cart, stores, cycles } = shared;
@@ -308,7 +323,7 @@ export default function SharedCartPage({ adminView = false }) {
     </details>
   );
   return (
-    <div className="shop-page shared-cart-page">
+    <div className={'shop-page shared-cart-page' + (isAdmin ? '' : ' is-field')}>
       {!adminView && (
         <>
           <nav className="shop-breadcrumb" aria-label="Breadcrumb">
@@ -694,8 +709,8 @@ export default function SharedCartPage({ adminView = false }) {
                         (adminView ? (
                           <AdminCartAdd key={cart.store.id + cart.date} shared={shared} />
                         ) : (
-                          <a className="shop-primary shared-browse" href="#/cari?q=">
-                            Pilih barang dari katalog →
+                          <a className="bam-button-secondary shared-browse" href="#/order-cepat">
+                            <span aria-hidden="true">＋</span> Tambah barang lewat Order Cepat
                           </a>
                         ))}
                     </div>
@@ -707,6 +722,57 @@ export default function SharedCartPage({ adminView = false }) {
                       <p>
                         Subtotal barang <strong>{rupiah(shop.subtotal)}</strong>
                       </p>
+                      <section
+                        className="shared-cart-payment shared-cart-payment-compact"
+                        aria-labelledby="shared-payment-title"
+                      >
+                        <div className="shared-payment-description">
+                          <h2 id="shared-payment-title">Pembayaran toko</h2>
+                          <p>Berlaku untuk seluruh keranjang periode ini.</p>
+                        </div>
+                        <div className="shared-payment-field">
+                          {['buyer', 'sales'].includes(shared.role) && cart.status === 'open' ? (
+                            <fieldset className="shared-payment-options" disabled={!shared.canEdit}>
+                              <legend>Metode pembayaran</legend>
+                              {PAYMENTS.map((option) => (
+                                <label
+                                  key={option.id}
+                                  className={
+                                    'shared-payment-option' +
+                                    ((cart.paymentId || 'cod') === option.id ? ' is-selected' : '')
+                                  }
+                                >
+                                  <input
+                                    type="radio"
+                                    name="shared-cart-payment"
+                                    id={'shared-cart-payment-' + option.id}
+                                    value={option.id}
+                                    checked={(cart.paymentId || 'cod') === option.id}
+                                    onChange={() => void shared.mutate('payment', option.id)}
+                                  />
+                                  <span>{option.label}</span>
+                                  {option.hint && <small>{option.hint}</small>}
+                                </label>
+                              ))}
+                            </fieldset>
+                          ) : (
+                            <p className="shared-payment-readonly">
+                              <strong>{cart.payment?.label || 'COD — Bayar di Tempat'}</strong>
+                            </p>
+                          )}
+                        </div>
+                        <p className="shared-payment-help">
+                          {cart.payment?.groupId === 'transfer'
+                            ? 'Rekening dan unggah bukti tersedia setelah finalisasi Admin, pada Detail Pesanan.'
+                            : 'Bayar saat barang diterima; pelunasan dicatat Admin.'}
+                        </p>
+                        {['admin', 'owner'].includes(shared.role) && (
+                          <small className="shared-payment-admin-note">
+                            Admin hanya memeriksa pilihan pembayaran pembeli toko atau Sales.
+                          </small>
+                        )}
+                      </section>
+
                       {!isAdmin && cart.status === 'open' && (
                         <div className="shared-cart-actions">
                           {cart.reviewRequested ? (
@@ -725,10 +791,70 @@ export default function SharedCartPage({ adminView = false }) {
                                 aria-describedby={
                                   unavailableLines > 0 ? 'shared-request-blocked' : undefined
                                 }
-                                onClick={() => void shared.mutate('request_review')}
+                                aria-expanded={confirmReview}
+                                aria-controls="shared-review-confirm"
+                                onClick={() => setConfirmReview(true)}
                               >
                                 Ajukan keranjang ke Admin →
                               </button>
+                              {confirmReview && (
+                                <div
+                                  id="shared-review-confirm"
+                                  className="shared-review-confirm"
+                                  role="group"
+                                  aria-labelledby="shared-review-confirm-title"
+                                >
+                                  <strong id="shared-review-confirm-title">
+                                    Ajukan keranjang ke Admin?
+                                  </strong>
+                                  <dl>
+                                    <div>
+                                      <dt>Toko</dt>
+                                      <dd>{cart.store.storeName}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Kirim</dt>
+                                      <dd>{shortDateLabel(cart.date)}</dd>
+                                    </div>
+                                    <div>
+                                      <dt>Barang</dt>
+                                      <dd>
+                                        {counts.lines} SKU · {counts.packages} kemasan
+                                      </dd>
+                                    </div>
+                                    <div>
+                                      <dt>Pembayaran</dt>
+                                      <dd>{paymentName(cart.paymentId || 'cod')}</dd>
+                                    </div>
+                                    <div className="is-total">
+                                      <dt>Total sementara</dt>
+                                      <dd>{rupiah(shop.subtotal)}</dd>
+                                    </div>
+                                  </dl>
+                                  <p>
+                                    Admin memeriksa dan memfinalisasi pesanan. Kalau isi keranjang
+                                    berubah setelah ini, ajukan kembali.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    className="shop-primary"
+                                    disabled={!shared.canEdit}
+                                    onClick={async () => {
+                                      const saved = await shared.mutate('request_review');
+                                      if (saved) setConfirmReview(false);
+                                    }}
+                                  >
+                                    Ya, ajukan sekarang
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="bam-button-secondary"
+                                    onClick={() => setConfirmReview(false)}
+                                  >
+                                    Periksa lagi
+                                  </button>
+                                </div>
+                              )}
                               {unavailableLines > 0 && (
                                 <p className="shop-warning" id="shared-request-blocked">
                                   Hapus {unavailableLines} barang yang sudah tidak tersedia sebelum
@@ -756,50 +882,6 @@ export default function SharedCartPage({ adminView = false }) {
                         </div>
                       )}
 
-                      <section
-                        className="shared-cart-payment shared-cart-payment-compact"
-                        aria-labelledby="shared-payment-title"
-                      >
-                        <div className="shared-payment-description">
-                          <h2 id="shared-payment-title">Pembayaran toko</h2>
-                          <p>Berlaku untuk seluruh keranjang periode ini.</p>
-                        </div>
-                        <div className="shared-payment-field">
-                          {['buyer', 'sales'].includes(shared.role) && cart.status === 'open' ? (
-                            <label htmlFor="shared-cart-payment">
-                              Metode pembayaran
-                              <select
-                                id="shared-cart-payment"
-                                value={cart.paymentId || 'cod'}
-                                disabled={!shared.canEdit}
-                                onChange={(event) =>
-                                  void shared.mutate('payment', event.target.value)
-                                }
-                              >
-                                <option value="cod">COD — Bayar di Tempat</option>
-                                <option value="transfer-bca">Transfer BCA</option>
-                                <option value="transfer-bri">Transfer BRI</option>
-                                <option value="transfer-mandiri">Transfer Mandiri</option>
-                              </select>
-                            </label>
-                          ) : (
-                            <p className="shared-payment-readonly">
-                              <strong>{cart.payment?.label || 'COD — Bayar di Tempat'}</strong>
-                            </p>
-                          )}
-                        </div>
-                        <p className="shared-payment-help">
-                          {cart.payment?.groupId === 'transfer'
-                            ? 'Rekening dan unggah bukti tersedia setelah finalisasi Admin, pada Detail Pesanan.'
-                            : 'Bayar saat barang diterima; pelunasan dicatat Admin.'}
-                        </p>
-                        {['admin', 'owner'].includes(shared.role) && (
-                          <small className="shared-payment-admin-note">
-                            Admin hanya memeriksa pilihan pembayaran pembeli toko atau Sales.
-                          </small>
-                        )}
-                      </section>
-
                       <details className="shared-summary-help">
                         <summary>Catatan harga dan stok</summary>
                         <p>
@@ -811,7 +893,7 @@ export default function SharedCartPage({ adminView = false }) {
                       </details>
                       {cart.updatedAt && (
                         <p className="shared-summary-update">
-                          Disimpan: {timeLabel(cart.updatedAt)} WIB
+                          Disimpan: {savedLabel(cart.updatedAt)} WIB
                         </p>
                       )}
                       {cart.canEdit && cart.items.length > 0 && (
@@ -857,6 +939,43 @@ export default function SharedCartPage({ adminView = false }) {
                       )}
                     </aside>
                   </div>
+                  {!isAdmin && cart.status === 'open' && cart.items.length > 0 && (
+                    <div className="shared-field-bar" aria-label="Ringkasan keranjang di HP">
+                      <p
+                        className={
+                          'shared-field-bar-status' +
+                          (shared.uncertain || shared.error ? ' is-warning' : '')
+                        }
+                      >
+                        <span>
+                          {shared.uncertain || shared.error
+                            ? '⚠ Belum pasti tersimpan'
+                            : shared.busy
+                              ? 'Menyimpan…'
+                              : cart.updatedAt
+                                ? '✓ Tersimpan ' + clockLabel(cart.updatedAt)
+                                : '✓ Tersimpan'}
+                        </span>
+                        <span>
+                          {counts.lines} SKU · {counts.packages} kemasan
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        className="shop-primary"
+                        onClick={() =>
+                          document
+                            .getElementById('shared-payment-title')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                      >
+                        <span>
+                          {cart.reviewRequested ? 'Sudah diajukan · lihat' : 'Lanjut: pembayaran'}
+                        </span>
+                        <span>{rupiah(shop.subtotal)}</span>
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
               {(!isAdmin || adminSection === 'history') && (

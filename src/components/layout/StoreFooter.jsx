@@ -55,7 +55,9 @@ function FooterIcon({ name }) {
   );
 }
 
-export default function StoreFooter() {
+// workPage: Keranjang and Order Cepat. On a phone those are work screens, so the footer and the
+// WhatsApp help band are left out there (StoreFooter.css).
+export default function StoreFooter({ workPage = false }) {
   const { profile: companyProfile } = useCompany();
   // The footer follows Pengaturan perusahaan → Tampilan beranda, like the home page.
   const fresh = companyProfile.newHome === true;
@@ -81,7 +83,13 @@ export default function StoreFooter() {
 
   return (
     <>
-      <footer className={'store-footer' + (fresh ? ' store-footer--new' : '')}>
+      <footer
+        className={
+          'store-footer' +
+          (fresh ? ' store-footer--new' : '') +
+          (workPage ? ' store-footer--work' : '')
+        }
+      >
         {fresh && whatsapp && (
           <div className="store-footer-help">
             <div>

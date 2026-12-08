@@ -265,3 +265,10 @@
     display: none;
   }
 }
+
+/* Keranjang and Order Cepat on a phone: work screens, no footer or help band. */
+@media (max-width: 760px) {
+  .store-footer--work {
+    display: none;
+  }
+}

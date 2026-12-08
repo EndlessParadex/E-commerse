@@ -74,7 +74,30 @@ test('Sales fast order retains the right store, SKU and package-specific control
       );
     await render(shared);
     assert.match(host.textContent, /Toko Nusantara/);
-    assert.ok(host.querySelector('a[href^="https://wa.me/"]'));
+    assert.match(host.querySelector('h1').textContent, /Toko Nusantara/);
+    assert.match(host.querySelector('.bam-fast-head').textContent, /Kirim Kamis, 29 Okt/);
+    assert.match(host.querySelector('.bam-fast-status').textContent, /✓ Tersimpan/);
+    const [ptBox, brandBox] = host.querySelectorAll('.bam-fast-filter select');
+    assert.equal(ptBox.value, '', 'all PTs to start with');
+    assert.equal(brandBox.disabled, true, 'brand waits for a PT');
+    assert.ok(ptBox.options.length > 1, 'PT options come from the catalog');
+    const allCount = Number(
+      host.querySelector('.bam-fast-result-count').textContent.match(/\d+/)[0],
+    );
+    await act(async () => {
+      ptBox.value = ptBox.options[1].value;
+      ptBox.dispatchEvent(new dom.Event('change', { bubbles: true }));
+    });
+    const ptCount = Number(
+      host.querySelector('.bam-fast-result-count').textContent.match(/\d+/)[0],
+    );
+    assert.ok(ptCount > 0 && ptCount < allCount, 'choosing a PT narrows the list');
+    assert.equal(host.querySelectorAll('.bam-fast-filter select')[1].disabled, false);
+    await act(async () => {
+      const box = host.querySelectorAll('.bam-fast-filter select')[0];
+      box.value = '';
+      box.dispatchEvent(new dom.Event('change', { bubbles: true }));
+    });
     assert.match(host.querySelector('.bam-fast-cart-link').textContent, /Rp/);
     const quantityInput = host.querySelector(
       'input[aria-label="Jumlah Keripik Singkong Balado 23g"]',

@@ -1,8 +1,9 @@
 // Admin staff: an ordinary buyer account that the store owner lets into one part of Admin.
-//  - "Staf katalog" (catalog): adds, edits and deletes products in Daftar produk.
+//  - "Staf katalog" (catalog): adds, edits and deletes products in Daftar produk, and adds and
+//    edits (never deletes) PT pemasok, merek and kategori.
 //  - "Staf piutang" (receivables): views Piutang and records payments.
 // Every other Admin page, and all customer data outside Piutang, stays closed. The server, not
-// the page, enforces this: see staffActor() and Catalog.save's lockMasters option.
+// the page, enforces this: see staffActor() and Catalog.save's keepMasters option.
 // The table keeps its first name (catalog_staff); `kind` says which part of Admin it opens.
 
 export const STAFF_KINDS = Object.freeze(['catalog', 'receivables']);
@@ -43,7 +44,7 @@ export function staffAccessOf(db, user) {
 export const isCatalogStaff = (db, user) => staffAccessOf(db, user) === 'catalog';
 
 export const CATALOG_STAFF_MESSAGE =
-  'Akun staf katalog hanya bisa melihat halaman ini. Perubahan hanya bisa dilakukan di Daftar produk.';
+  'Akun staf katalog hanya bisa mengubah Daftar produk, PT pemasok, merek, dan kategori.';
 
 // What each kind of staff may do in Admin, as an Admin. Nothing else is elevated.
 // Catalog: stock levels for the product list (no customer data) and saving the catalog.

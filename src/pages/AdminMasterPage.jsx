@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { DeliveryContext } from '../state/useDelivery';
+import { isCatalogStaff } from '../state/catalogStaff';
 import { suppliers } from '../data/suppliers';
 import { categories } from '../data/catalog';
 import { brands } from '../data/catalogMasters';
@@ -307,6 +309,8 @@ function MasterForm({ type, initial, onClose, onSaved }) {
 }
 
 export default function AdminMasterPage({ type, onShowProducts }) {
+  // Catalog staff add and edit; only an Admin deletes (the server refuses it too).
+  const staff = isCatalogStaff(useContext(DeliveryContext)?.user);
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
@@ -498,7 +502,7 @@ export default function AdminMasterPage({ type, onShowProducts }) {
                   </button>
                   {/* Only entries that can actually be deleted offer Hapus; a greyed-out button on
                       every tile in use was noise. */}
-                  {!blocked && (
+                  {!blocked && !staff && (
                     <button
                       type="button"
                       className="admin-danger"

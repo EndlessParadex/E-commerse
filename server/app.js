@@ -1250,7 +1250,7 @@ export function createApp({
           200,
           catalog.publicSnapshot(
             catalog.save(await readBody(req, 20 * 1024 * 1024), {
-              lockMasters: user.catalogStaff === true,
+              keepMasters: user.catalogStaff === true,
             }),
           ),
         );

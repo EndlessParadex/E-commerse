@@ -13,11 +13,11 @@ const roles = { owner: 'Pemilik toko', admin: 'Admin', user: 'Pembeli' };
 // Admin staff access for a buyer account: one part of Admin, or none.
 const STAFF_ACCESS_OPTIONS = {
   '': 'Tidak ada',
-  catalog: 'Staf katalog (Daftar produk)',
+  catalog: 'Staf katalog (produk, PT pemasok, merek, kategori)',
   receivables: 'Staf piutang (Piutang)',
 };
 const STAFF_SUMMARY = {
-  catalog: { label: 'Staf katalog', note: 'Hanya Daftar produk' },
+  catalog: { label: 'Staf katalog', note: 'Produk, PT pemasok, merek, kategori' },
   receivables: { label: 'Staf piutang', note: 'Hanya Piutang: lihat dan catat pembayaran' },
 };
 const staffOf = (account) =>
@@ -629,7 +629,7 @@ export default function AdminAccountsPage() {
                     </select>
                     <p id="account-staff-help" className="accounts-secondary">
                       {staffAccess === 'catalog'
-                        ? 'Hanya Daftar produk: menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya dilihat. Pesanan, piutang, dan data pelanggan tertutup.'
+                        ? 'Katalog saja: menambah, mengubah, dan menghapus produk; menambah dan mengubah PT pemasok, merek, dan kategori (menghapusnya tetap Admin). Pesanan, piutang, dan data pelanggan tertutup.'
                         : staffAccess === 'receivables'
                           ? 'Hanya Piutang: melihat utang toko dan mencatat pembayaran. Jatuh tempo tetap diatur Pemilik. Pesanan, katalog, dan data akun tertutup.'
                           : 'Akun tidak bisa membuka Admin.'}

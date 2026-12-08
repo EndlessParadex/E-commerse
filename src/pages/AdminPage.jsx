@@ -766,8 +766,8 @@ export default function AdminPage({ view = 'overview' }) {
             {!staffMode
               ? 'Mode staf piutang: Anda bisa melihat piutang dan mencatat pembayaran. Jatuh tempo toko hanya bisa diubah Pemilik.'
               : view === 'products'
-                ? 'Mode staf katalog: Anda bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, dan kategori hanya bisa diubah Admin.'
-                : 'Mode staf katalog: halaman ini hanya bisa dilihat, sebagai rujukan saat mengisi produk.'}
+                ? 'Mode staf katalog: Anda bisa menambah, mengubah, dan menghapus produk. PT pemasok, merek, atau kategori yang belum ada bisa Anda tambahkan sendiri.'
+                : 'Mode staf katalog: Anda bisa menambah dan mengubah data di halaman ini. Menghapus hanya bisa dilakukan Admin.'}
           </p>
         )}
         {importError && (
@@ -796,7 +796,7 @@ export default function AdminPage({ view = 'overview' }) {
             <p>
               {staffKind === 'receivables'
                 ? 'Akun staf piutang hanya bisa membuka Piutang. Data pesanan, pelanggan, toko, dan katalog hanya untuk Admin.'
-                : 'Akun staf katalog hanya bisa membuka Daftar produk. Data pesanan, pelanggan, toko, dan piutang hanya untuk Admin.'}
+                : 'Akun staf katalog hanya bisa membuka Daftar produk, PT pemasok, merek, dan kategori. Data pesanan, pelanggan, toko, dan piutang hanya untuk Admin.'}
             </p>
             <a className="admin-primary" href={adminHome(delivery?.user)}>
               {staffKind === 'receivables' ? 'Buka Piutang' : 'Buka Daftar produk'}

@@ -121,11 +121,21 @@ test('staf katalog: buka Admin, ubah produk saja, tanpa akses data pelanggan', a
       false,
     );
     catalog = edited.body;
-    const masters = structuredClone(catalog.masters);
+    // Suppliers, brands and categories: staff add and edit them, so a product with a new brand
+    // needs no Admin. Deleting stays with Admin.
+    let masters = structuredClone(catalog.masters);
     masters.brands[0] = { ...masters.brands[0], name: masters.brands[0].name + ' X' };
-    const locked = await call(app, 'PUT', '/api/admin/catalog', 'other', { ...catalog, masters });
-    assert.equal(locked.status, 403);
-    assert.match(locked.body.errors.form, /PT pemasok, merek, dan kategori/);
+    masters.brands.push({ ...masters.brands[0], id: 'merek-staf', name: 'Merek Staf Baru' });
+    const added = await call(app, 'PUT', '/api/admin/catalog', 'other', { ...catalog, masters });
+    assert.equal(added.status, 200, JSON.stringify(added.body));
+    assert.ok(added.body.masters.brands.some((brand) => brand.name === 'Merek Staf Baru'));
+    assert.equal(added.body.masters.brands[0].name, masters.brands[0].name);
+    catalog = added.body;
+    masters = structuredClone(catalog.masters);
+    masters.brands = masters.brands.filter((brand) => brand.name !== 'Merek Staf Baru');
+    const removed = await call(app, 'PUT', '/api/admin/catalog', 'other', { ...catalog, masters });
+    assert.equal(removed.status, 403);
+    assert.match(removed.body.errors.form, /tidak bisa menghapusnya/);
     // A full Admin still can.
     assert.equal(
       (await call(app, 'PUT', '/api/admin/catalog', 'operator', { ...catalog, masters })).status,

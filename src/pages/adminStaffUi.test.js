@@ -76,6 +76,59 @@ test('staf katalog: menu Admin tanpa halaman data pelanggan', async () => {
         shown,
       );
 
+    // Brands (and suppliers, categories): staff add and edit, only an Admin deletes.
+    await render(staff, 'brands');
+    assert.equal(container.querySelector('.admin-staff-closed'), null, 'brands open');
+    assert.match(
+      container.querySelector('.admin-staff-notice').textContent,
+      /menambah dan mengubah/,
+    );
+    assert.ok(container.querySelector('.admin-master-tile-actions'), 'brand tiles listed');
+    assert.ok(
+      [...container.querySelectorAll('.admin-master-tile-actions button')].some((button) =>
+        button.textContent.includes('Edit'),
+      ),
+    );
+    assert.equal(
+      [...container.querySelectorAll('.admin-master-tile-actions button')].some((button) =>
+        button.textContent.includes('Hapus'),
+      ),
+      false,
+      'no delete for staff',
+    );
+    assert.ok(
+      [...container.querySelectorAll('button')].some((button) =>
+        button.textContent.includes('Tambah merek'),
+      ),
+      'staff can add a brand',
+    );
+    // The same page for a full Admin offers Hapus on a brand with no products, so the check above
+    // is not empty by accident.
+    const { brands } = await server.ssrLoadModule('/src/data/catalogMasters.js');
+    brands.push({ id: 'uji-kosong', name: 'Merek Kosong Uji', supplierIds: [] });
+    try {
+      await render(staff, 'brands');
+      assert.equal(
+        [...container.querySelectorAll('.admin-master-tile-actions button')].some((button) =>
+          button.textContent.includes('Hapus'),
+        ),
+        false,
+        'no delete for staff, even on an unused brand',
+      );
+      await render({ id: 'a1', role: 'admin', name: 'Admin' }, 'brands');
+      assert.ok(
+        [...container.querySelectorAll('.admin-master-tile-actions button')].some((button) =>
+          button.textContent.includes('Hapus'),
+        ),
+        'an Admin can delete an unused brand',
+      );
+    } finally {
+      brands.splice(
+        brands.findIndex((brand) => brand.id === 'uji-kosong'),
+        1,
+      );
+    }
+
     await render(staff, 'overview');
     assert.ok(container.querySelector('.admin-staff-closed'), 'dashboard closed too');
 

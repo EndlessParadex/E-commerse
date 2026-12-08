@@ -1,5 +1,6 @@
 // Admin staff (see server/catalogStaff.js): a buyer account the owner lets into one part of Admin.
-// "Staf katalog" works on Daftar produk; "Staf piutang" works on Piutang. On Admin pages their
+// "Staf katalog" works on Daftar produk and adds or edits PT pemasok, merek and kategori;
+// "Staf piutang" works on Piutang. On Admin pages their
 // requests are marked as Admin reads, and changes outside their part are stopped here with a
 // clear message. The server enforces the same rules.
 

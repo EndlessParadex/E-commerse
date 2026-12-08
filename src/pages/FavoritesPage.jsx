@@ -13,13 +13,13 @@ export default function FavoritesPage() {
       <nav className="shop-breadcrumb" aria-label="Breadcrumb">
         <a href="#/">Beranda</a>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">Favorit Saya</span>
+        <span aria-current="page">Favorit saya</span>
       </nav>
       <section className="catalog-section" aria-labelledby="favorites-title">
         <div className="section-heading">
           <div>
             <span className="section-eyebrow">Tersimpan untuk nanti</span>
-            <h1 id="favorites-title">Favorit Saya</h1>
+            <h1 id="favorites-title">Favorit saya</h1>
           </div>
           <span className="favorites-count">{favorites.length} produk</span>
         </div>

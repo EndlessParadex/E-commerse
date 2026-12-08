@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createApp } from './app.js';
 import { invoiceFilename, renderInvoicePdf } from './invoicePdf.js';
 import { createWhatsAppBusinessSender } from './whatsappBusiness.js';
+import { orderUpdateNotes } from './orderDelivery.js';
 
 const admin = { id: 'operator', role: 'admin' },
   buyer = { id: 'buyer', role: 'user' };
@@ -178,9 +179,12 @@ test('fixed-total COD order: invoice goes to email and consented WhatsApp once',
   assert.equal(invoice.attachments[0].content.subarray(0, 5).toString(), '%PDF-');
   assert.equal(whatsapp.length, 1);
   assert.equal(whatsapp[0].phone, phone);
+  // The message shows the same short number as the website, never the long internal ID.
+  assert.match(order.id, /^BAM-[0-9A-F]{8}-/);
+  assert.equal(invoice.subject.endsWith('Faktur pesanan ' + order.id.slice(0, 12)), true);
   assert.deepEqual(whatsapp[0].parameters, [
     'Pembeli fixture',
-    order.id,
+    order.id.slice(0, 12),
     'Rp ' + order.total.toLocaleString('id-ID'),
     'Bayar saat barang diterima',
   ]);
@@ -269,7 +273,38 @@ test('reviewed transfer: invoice waits for the final total, then a paid invoice 
   });
   await app.delivery.flush();
   assert.equal(whatsapp.at(-1).type, 'update');
-  assert.match(whatsapp.at(-1).parameters[2], /RESI-1/);
+  assert.equal(
+    whatsapp.at(-1).parameters[2],
+    'Pesanan telah dikirim melalui Kurir toko dengan nomor resi RESI-1.',
+  );
+});
+
+test('WhatsApp status notes are formal, single-line, and omit an empty reason', () => {
+  const order = {
+    total: 141000,
+    shipping: { driverName: 'Budi' },
+    payment: { proof: { reason: 'Nominal tidak sesuai' } },
+    cancellationReason: '  ',
+  };
+  const notes = Object.fromEntries(
+    Object.entries(orderUpdateNotes).map(([kind, write]) => [kind, write(order)]),
+  );
+  assert.deepEqual(notes, {
+    quoteReady: 'Total akhir Rp 141.000 menunggu persetujuan Bapak/Ibu.',
+    paymentReminder: 'Batas waktu pesanan ini segera berakhir. Mohon segera ditindaklanjuti.',
+    proofRejected: 'Bukti pembayaran perlu diperbaiki. Alasan: Nominal tidak sesuai',
+    orderShipped: 'Pesanan sedang dalam pengantaran oleh sopir kami, Budi.',
+    orderCompleted: 'Pesanan telah selesai. Terima kasih atas kepercayaan Bapak/Ibu.',
+    orderCancelled: 'Pesanan dibatalkan.',
+    paymentExpired: 'Batas waktu pembayaran telah berakhir.',
+    quoteExpired: 'Batas waktu persetujuan total telah berakhir.',
+  });
+  // Meta rejects line breaks in template values and the sender cuts values at 200 characters.
+  for (const text of Object.values(notes)) assert.match(text, /^[^\r\n]{1,200}$/);
+  assert.equal(
+    orderUpdateNotes.orderCancelled({ cancellationReason: 'Stok habis' }),
+    'Pesanan dibatalkan. Alasan: Stok habis',
+  );
 });
 
 test('a queued invoice is not sent after its order is cancelled', async () => {
@@ -329,4 +364,56 @@ test('invoices for a store order use store buyers, not assigned Sales', async ()
     { id: buyer.id },
   ]);
   assert.deepEqual(app.delivery.recipients({ userId: buyer.id }), [{ id: buyer.id }]);
+});
+
+test('store orders: email and WhatsApp carry the goods document, never an amount of money', async () => {
+  const { app, mail, whatsapp } = fixture();
+  confirmPhone(app);
+  app.delivery.b2bBuyers = () => [{ id: buyer.id }];
+  const created = app.workflow.create(buyer, input());
+  const order = {
+    ...created,
+    total: 4321987,
+    subtotal: 4321987,
+    b2b: {
+      storeId: 's1',
+      storeCode: 'TKB-000001',
+      storeName: 'Toko Fixture',
+      date: '2026-12-08',
+      sales: [{ name: 'Sales Fixture' }],
+    },
+    items: created.items.map((item) => ({
+      ...item,
+      quantity: 3,
+      price: 1234567,
+      details: {
+        ...item.details,
+        name: 'Barang Fixture',
+        brand: 'Merek Fixture',
+        sizeLabel: '100g',
+        packaging: { packagingType: 'dus', unitsPerPackage: 24, sizeLabel: '100g' },
+      },
+    })),
+  };
+  const user = { email: 'buyer@fixture.test' };
+  await app.delivery.send({ channel: 'invoice_email', recipient_id: buyer.id }, order, user);
+  const sent = mail.at(-1);
+  assert.match(sent.subject, /Faktur barang/);
+  assert.match(sent.text, /1 jenis barang \(72 satuan\)/);
+  assert.doesNotMatch(sent.text + sent.subject, /Rp|4\.321\.987|1\.234\.567|Total pembayaran/);
+  assert.match(sent.attachments[0].filename, /^Faktur-barang-/);
+  assert.equal(sent.attachments[0].content.subarray(0, 5).toString(), '%PDF-');
+
+  await app.delivery.send({ channel: 'invoice_whatsapp', recipient_id: buyer.id }, order, user);
+  const message = whatsapp.at(-1);
+  assert.equal(message.parameters[2], '1 jenis barang (72 satuan)');
+  assert.doesNotMatch(message.parameters.join(' '), /Rp/);
+  assert.match(message.filename, /^Faktur-barang-/);
+
+  // Payment does not send the store a second document; personal orders still get the paid invoice.
+  app.db.exec('DELETE FROM order_delivery');
+  app.delivery.enqueue(order, 'paymentReceived', Date.now());
+  assert.deepEqual(statuses(app), []);
+  app.delivery.enqueue(created, 'paymentReceived', Date.now());
+  assert.ok(statuses(app).some((row) => row.channel === 'invoice_email'));
 });

@@ -74,7 +74,7 @@ test('pemulihan tampilan: banner lengkap, kotak promo, pemasok, menu admin dan g
     );
     assert.ok(container.querySelector('.home-landing--personal'));
     assert.ok(container.querySelector('.bam-vertical-promos.is-personal'));
-    assert.equal(container.querySelector('.bam-promotions'), null);
+    assert.ok(container.querySelector('.bam-promotions'), 'diskon tampil untuk semua pembeli');
     assert.ok(container.querySelector('.home-category-card'));
     assert.ok(container.querySelector('.bam-supplier-card'));
     assert.equal(
@@ -106,10 +106,11 @@ test('pemulihan tampilan: banner lengkap, kotak promo, pemasok, menu admin dan g
         role + ': unchanged B2B home',
       );
       if (role === 'sales') {
-        assert.ok(
-          container.querySelector('.bam-promotions'),
-          'Sales retains its existing promotions',
-        );
+        // The Sales home is the visit schedule; promos and discovery rails are for buyers.
+        assert.ok(container.querySelector('.bam-sales-home'), 'Sales opens on its visit schedule');
+        assert.equal(container.querySelector('.bam-promotions'), null);
+        assert.equal(container.querySelector('.home-discovery-row'), null);
+        continue;
       } else {
         assert.equal(
           container.querySelector('.bam-promotions'),
@@ -133,7 +134,7 @@ test('pemulihan tampilan: banner lengkap, kotak promo, pemasok, menu admin dan g
     shop.shared = { enabled: false, status: 'ready', role: 'personal' };
     await act(async () => root.render(home({ id: 'qa-private-buyer' })));
     assert.ok(container.querySelector('.home-landing--personal'));
-    assert.equal(container.querySelector('.bam-promotions'), null);
+    assert.ok(container.querySelector('.bam-promotions'));
     assert.ok(container.querySelector('.bam-vertical-promos.is-personal'));
     assert.equal(
       container.querySelectorAll('.bam-compact-discovery .home-category-card').length,

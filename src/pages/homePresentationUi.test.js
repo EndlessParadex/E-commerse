@@ -318,15 +318,14 @@ test('katalog: kerangka kartu hanya saat memuat, kegagalan memberi tombol coba l
     assert.ok(!container.querySelector('.catalog-status'));
     assert.ok(container.querySelector('.home-categories'));
     assert.ok(container.querySelector('.home-landing--personal'));
-    assert.equal(
+    assert.ok(
       container.querySelector('.bam-promotions'),
-      null,
-      'no redundant horizontal promotions',
+      'diskon tampil juga untuk pembeli pribadi',
     );
     assert.ok(container.querySelector('.store-featured-products'));
     assert.match(
       container.querySelector('#store-featured-title').textContent,
-      /Produk pilihan untukmu/,
+      /Produk pilihan untuk Anda/,
     );
     const sections = [...container.querySelector('.home-container').children];
     const featureRail = container.querySelector('.home-feature-rail');
@@ -334,6 +333,9 @@ test('katalog: kerangka kartu hanya saat memuat, kegagalan memberi tombol coba l
     const categoriesSection = discoveryRow?.querySelector('.home-categories');
     const supplierSection = discoveryRow?.querySelector('.bam-suppliers');
     const featuredSection = container.querySelector('.store-featured-products');
+    const promotions = container.querySelector('.bam-promotions');
+    // Removed at the owner's request: the four-benefit strip under the hero.
+    assert.equal(container.querySelector('.bam-store-benefits'), null);
     assert.ok(featureRail, 'Banner utama dan promo vertikal tampil di beranda');
     assert.ok(featureRail.querySelector('.bam-promo'), 'Banner katalog utama tetap ada');
     const panel = featureRail.querySelector('.bam-vertical-promos.is-personal');
@@ -360,10 +362,11 @@ test('katalog: kerangka kartu hanya saat memuat, kegagalan memberi tombol coba l
       [
         sections.indexOf(featureRail),
         sections.indexOf(discoveryRow),
+        sections.indexOf(promotions),
         sections.indexOf(featuredSection),
       ],
-      [0, 1, 2],
-      'Beranda pribadi menampilkan banner dan promo kanan, kategori/pemasok, lalu produk',
+      [0, 1, 2, 3],
+      'Beranda pribadi: banner, kategori/pemasok, diskon, lalu produk',
     );
     const discoveryStyles = await readFile(
       new URL('./StorefrontDesign2.css', import.meta.url),

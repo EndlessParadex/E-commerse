@@ -4,13 +4,23 @@ import './Navbar.css';
 import ShopActions from '../shop/ShopActions';
 import { useDelivery } from '../../state/useDelivery';
 import { useShop } from '../../state/useShop';
-import { normalizeDelivery } from '../../state/deliveryModel';
-import { filterCatalogProducts as filterProducts, searchHref } from '../../data/catalog';
+import { accountDelivery } from '../../state/deliveryModel';
+import {
+  filterCatalogProducts as filterProducts,
+  rankSearchResults,
+  searchHref,
+} from '../../data/catalog';
+import ProductImage from '../shop/ProductImage';
 import CompanyBrand from './CompanyBrand';
 import CatalogMenu from './CatalogMenu';
 import NavigationIcon from './NavigationIcon';
 import { productVariants } from '../../data/products';
+import { cartCounts } from '../../data/cartValidation';
+import { previouslyOrdered } from '../../data/purchaseHistory';
+import useWorkflow from '../../state/useWorkflow';
 import { roleNavigation, roleNavigationActive } from '../../data/roleNavigation';
+import { PRICE_LOCKED, hasPrice } from '../shop/shopPresentation';
+import { shortDateLabel } from '../../data/sharedCartPresentation';
 
 const Navbar = () => {
   const { profile: companyProfile } = useCompany();
@@ -57,7 +67,8 @@ const Navbar = () => {
   }, []);
   // Deliver To State
   const [showDeliverPopup, setShowDeliverPopup] = useState(false);
-  const { user } = useDelivery();
+  // authLoading: the session check is still running; show placeholders, not the guest view.
+  const { user, authLoading } = useDelivery();
   const { shared, cartMode, setCartMode } = useShop();
   const [mobileRoute, setMobileRoute] = useState(
     () => window.location.hash.slice(1).split('?')[0] || '/',
@@ -72,7 +83,7 @@ const Navbar = () => {
   const b2bCart = shared?.status === 'ready' && ['sales', 'buyer', 'owner'].includes(shared.role);
   const activeB2BStore = shared?.cart?.store?.storeName || 'Pilih toko';
   const activeB2BDate = shared?.cart?.date || '';
-  const b2bPackages = shared?.cart?.items?.reduce((total, item) => total + item.quantity, 0) || 0;
+  const b2bPackages = cartCounts(shared?.cart?.items).packages;
   const navRole = b2bCart
     ? shared.role === 'owner'
       ? 'buyer'
@@ -94,9 +105,7 @@ const Navbar = () => {
     setShowDeliverPopup(false);
     setShowSearchSuggestions(false);
   };
-  const accountLocation = user
-    ? normalizeDelivery({ namaToko: user.name, namaJalan: user.address })
-    : null;
+  const accountLocation = accountDelivery(user);
   const deliveryTitle = user ? user.storeName || 'Alamat saya' : 'Alamat pengiriman';
   const deliverRef = useRef(null);
   const [compactDelivery, setCompactDelivery] = useState(
@@ -105,13 +114,36 @@ const Navbar = () => {
   const searchRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
-  const matchingProducts = filterProducts({ query: searchQuery }).slice(0, 8);
+  // An empty search box offers what this buyer ordered before; typing switches to search.
+  const workflow = useWorkflow();
+  const orderedBefore = searchQuery.trim() ? [] : previouslyOrdered(workflow.orders);
+  const showingHistory = orderedBefore.length > 0;
+  const SUGGESTION_LIMIT = 6;
+  const searchMatches = showingHistory
+    ? orderedBefore
+    : rankSearchResults(filterProducts({ query: searchQuery }), searchQuery);
+  const matchingProducts = showingHistory
+    ? orderedBefore
+    : searchMatches.slice(0, SUGGESTION_LIMIT);
+  // With nothing typed and no order history there is nothing useful to suggest,
+  // so the panel stays closed instead of covering the page with the first products.
+  const suggestionsOpen = showSearchSuggestions && (showingHistory || searchQuery.trim() !== '');
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  // Returns the product route; callers (event handlers) navigate to it.
+  const openSuggestion = (product) => {
+    setSearchQuery(product.name);
+    setShowSearchSuggestions(false);
+    setActiveSuggestion(-1);
+    return `/produk/${product.id}`;
+  };
   const formatPrice = (value) =>
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      maximumFractionDigits: 0,
-    }).format(value);
+    !hasPrice(value)
+      ? PRICE_LOCKED
+      : new Intl.NumberFormat('id-ID', {
+          style: 'currency',
+          currency: 'IDR',
+          maximumFractionDigits: 0,
+        }).format(value);
   const highlightQuery = (name) => {
     const query = searchQuery.trim();
     if (!query) return name;
@@ -206,6 +238,16 @@ const Navbar = () => {
     const routeClose = () => {
       setShowSearchSuggestions(false);
       setShowDeliverPopup(false);
+      // The box shows the query of a search page and is empty everywhere else,
+      // so an old word does not stay behind on Pesanan or Akun.
+      const route = window.location.hash.slice(1) || '/';
+      const path = route.split('?')[0];
+      setSearchQuery(
+        path === '/cari' || path === '/order-cepat'
+          ? new URLSearchParams(route.split('?')[1] || '').get('q') || ''
+          : '',
+      );
+      setActiveSuggestion(-1);
     };
     window.addEventListener('hashchange', routeClose);
     return () => {
@@ -253,7 +295,9 @@ const Navbar = () => {
               <span className="b2b-active-store-copy">
                 <strong>{activeB2BStore}</strong>
                 <small>
-                  {activeB2BDate ? 'Kirim: ' + activeB2BDate : 'Pilih toko dan periode'}
+                  {activeB2BDate
+                    ? 'Kirim ' + shortDateLabel(activeB2BDate)
+                    : 'Pilih toko dan periode'}
                 </small>
               </span>
               <span aria-hidden="true">⌄</span>
@@ -262,7 +306,7 @@ const Navbar = () => {
 
           {/* Tengah: Search */}
           <form
-            className={`navbar-search${showSearchSuggestions ? ' is-active' : ''}`}
+            className={`navbar-search${suggestionsOpen ? ' is-active' : ''}`}
             ref={searchRef}
             onSubmit={(event) => {
               event.preventDefault();
@@ -294,55 +338,110 @@ const Navbar = () => {
             <input
               type="text"
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
+                setActiveSuggestion(-1);
+              }}
               onFocus={() => setShowSearchSuggestions(true)}
               placeholder={
                 b2bCart ? 'Cari produk atau SKU...' : `Cari di ${companyProfile.shortName}.`
               }
               aria-label="Cari produk"
+              // Combobox: arrow keys move through suggestions, Enter opens the highlighted one,
+              // Tab leaves the search instead of stepping through every suggestion.
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={suggestionsOpen && matchingProducts.length > 0}
+              aria-controls="search-suggestion-list"
+              aria-activedescendant={
+                suggestionsOpen && activeSuggestion >= 0
+                  ? 'search-suggestion-' + activeSuggestion
+                  : undefined
+              }
               onKeyDown={(event) => {
-                if (event.key === 'Escape') setShowSearchSuggestions(false);
+                const count = matchingProducts.length;
+                if (event.key === 'Escape') {
+                  setShowSearchSuggestions(false);
+                  setActiveSuggestion(-1);
+                } else if (event.key === 'Tab') {
+                  setShowSearchSuggestions(false);
+                  setActiveSuggestion(-1);
+                } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && count) {
+                  event.preventDefault();
+                  setShowSearchSuggestions(true);
+                  setActiveSuggestion((current) =>
+                    event.key === 'ArrowDown'
+                      ? (current + 1) % count
+                      : current <= 0
+                        ? count - 1
+                        : current - 1,
+                  );
+                } else if (event.key === 'Enter' && suggestionsOpen) {
+                  const product = matchingProducts[activeSuggestion];
+                  if (!product) return;
+                  event.preventDefault();
+                  window.location.assign('#' + openSuggestion(product));
+                }
               }}
             />
 
-            {showSearchSuggestions && (
-              <div className="search-suggestions" aria-label="Saran pencarian">
-                <div className="search-suggestion-list">
-                  {matchingProducts.map((product) => (
+            {suggestionsOpen && (
+              <div className="search-suggestions">
+                {showingHistory && (
+                  <p className="search-suggestion-heading" aria-hidden="true">
+                    Pernah Anda pesan
+                  </p>
+                )}
+                <div
+                  className="search-suggestion-list"
+                  id="search-suggestion-list"
+                  role="listbox"
+                  aria-label={showingHistory ? 'Pernah Anda pesan' : 'Saran pencarian'}
+                >
+                  {matchingProducts.map((product, index) => (
                     <button
                       type="button"
-                      className="search-suggestion"
+                      id={'search-suggestion-' + index}
+                      role="option"
+                      aria-selected={index === activeSuggestion}
+                      tabIndex={-1}
+                      className={
+                        'search-suggestion' + (index === activeSuggestion ? ' is-active' : '')
+                      }
                       key={product.id}
                       onMouseDown={(event) => event.preventDefault()}
+                      onMouseEnter={() => setActiveSuggestion(index)}
                       onClick={() => {
-                        setSearchQuery(product.name);
-                        setShowSearchSuggestions(false);
-                        window.location.hash = `/produk/${product.id}`;
+                        window.location.hash = openSuggestion(product);
                       }}
                     >
-                      <svg
-                        className="suggestion-search-icon"
-                        aria-hidden="true"
-                        width="22"
-                        height="22"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-4-4" />
-                      </svg>
+                      <span className="suggestion-thumb" aria-hidden="true">
+                        <ProductImage product={product} variant="thumbnail" loading="eager" />
+                      </span>
                       <span className="suggestion-product">
-                        <span>{highlightQuery(product.baseName || product.name)}</span>
-                        <small>
-                          {product.category} · Mulai{' '}
-                          {formatPrice(
-                            Math.min(...productVariants(product.id).map((item) => item.price)),
-                          )}
-                        </small>
+                        {showingHistory ? (
+                          <>
+                            {/* The exact SKU last ordered, with its own price. */}
+                            <span>{product.name}</span>
+                            <small>
+                              {product.category} · {formatPrice(product.price)}
+                            </small>
+                          </>
+                        ) : (
+                          <>
+                            <span>{highlightQuery(product.baseName || product.name)}</span>
+                            <small>
+                              {product.category} · {hasPrice(product.price) ? 'Mulai ' : ''}
+                              {formatPrice(
+                                hasPrice(product.price)
+                                  ? Math.min(
+                                      ...productVariants(product.id).map((item) => item.price),
+                                    )
+                                  : null,
+                              )}
+                            </small>
+                          </>
+                        )}
                       </span>
                     </button>
                   ))}
@@ -352,12 +451,27 @@ const Navbar = () => {
                     </p>
                   )}
                 </div>
-                <div className="search-tip">
-                  <span>Tips pencarian</span>
-                  <a href="#/bantuan" onClick={() => setShowSearchSuggestions(false)}>
-                    Pelajari →
+                {!showingHistory && searchMatches.length > 0 ? (
+                  <a
+                    className="search-see-all"
+                    href={
+                      b2bCart && cartMode !== 'personal'
+                        ? '#/order-cepat?q=' + encodeURIComponent(searchQuery.trim())
+                        : searchHref(searchQuery)
+                    }
+                    onClick={() => setShowSearchSuggestions(false)}
+                  >
+                    Lihat semua hasil untuk “{searchQuery.trim()}”
+                    <span className="search-see-all-count">{searchMatches.length}</span>
                   </a>
-                </div>
+                ) : (
+                  <div className="search-tip">
+                    <span>Tips pencarian</span>
+                    <a href="#/bantuan" onClick={() => setShowSearchSuggestions(false)}>
+                      Pelajari →
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </form>
@@ -399,7 +513,7 @@ const Navbar = () => {
             )}
             {/* Kirim Ke dengan Pop-Up */}
             <div
-              className="deliver-to"
+              className={'deliver-to' + (authLoading ? ' is-loading' : user ? '' : ' is-guest')}
               ref={deliverRef}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
@@ -440,9 +554,13 @@ const Navbar = () => {
                     <circle cx="12" cy="10" r="2.2" />
                   </svg>
 
-                  <span className="deliver-code" title={deliveryTitle}>
-                    {deliveryTitle}
-                  </span>
+                  {authLoading ? (
+                    <span className="auth-skeleton auth-skeleton--text" aria-hidden="true" />
+                  ) : (
+                    <span className="deliver-code" title={deliveryTitle}>
+                      {deliveryTitle}
+                    </span>
+                  )}
                 </div>
 
                 {accountLocation && (
@@ -556,20 +674,25 @@ const Navbar = () => {
         <div className="secondary-navbar-container">
           <div className="secondary-nav-left">
             {!b2bCart && <CatalogMenu />}
-            {navigationLinks
-              .filter((link) => link.desktop)
-              .map((link) => (
-                <a
-                  key={link.href}
-                  className="navbar-role-link"
-                  href={link.href}
-                  aria-current={roleNavigationActive(link, mobileRoute) ? 'page' : undefined}
-                  onClick={() => goToRoleDestination(link)}
-                >
-                  <NavigationIcon name={link.icon} />
-                  <span>{link.label}</span>
-                </a>
+            {authLoading &&
+              [0, 1, 2].map((index) => (
+                <span key={index} className="auth-skeleton auth-skeleton--nav" aria-hidden="true" />
               ))}
+            {!authLoading &&
+              navigationLinks
+                .filter((link) => link.desktop)
+                .map((link) => (
+                  <a
+                    key={link.href}
+                    className="navbar-role-link"
+                    href={link.href}
+                    aria-current={roleNavigationActive(link, mobileRoute) ? 'page' : undefined}
+                    onClick={() => goToRoleDestination(link)}
+                  >
+                    <NavigationIcon name={link.icon} />
+                    <span>{link.label}</span>
+                  </a>
+                ))}
           </div>
           <div className="secondary-nav-right">
             {!b2bCart && (
@@ -585,19 +708,27 @@ const Navbar = () => {
         aria-label="Navigasi utama mobile"
         style={{ '--nav-items': bottomLinks.length }}
       >
-        {bottomLinks.map((link) => (
-          <a
-            key={link.label}
-            href={link.href}
-            aria-current={link.active ? 'page' : undefined}
-            onClick={() => {
-              goToRoleDestination(link);
-            }}
-          >
-            <NavigationIcon name={link.icon} />
-            <span>{link.label}</span>
-          </a>
-        ))}
+        {authLoading &&
+          bottomLinks.map((link) => (
+            <span key={link.label} className="mobile-nav-skeleton" aria-hidden="true">
+              <span className="auth-skeleton auth-skeleton--icon" />
+              <span className="auth-skeleton auth-skeleton--label" />
+            </span>
+          ))}
+        {!authLoading &&
+          bottomLinks.map((link) => (
+            <a
+              key={link.label}
+              href={link.href}
+              aria-current={link.active ? 'page' : undefined}
+              onClick={() => {
+                goToRoleDestination(link);
+              }}
+            >
+              <NavigationIcon name={link.icon} />
+              <span>{link.label}</span>
+            </a>
+          ))}
       </nav>
     </div>
   );

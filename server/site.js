@@ -7,15 +7,18 @@ const escape = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
+const imagePath = (id) => '/api/public/products/' + encodeURIComponent(id) + '/image';
+// The photo the public image route serves for one SKU: its own first photo, else the group's.
+const variantImageData = (draft, variant) =>
+  (variant.gallery ?? draft.gallery ?? [])[0]?.src || (variant.gallery ? '' : draft.image) || '';
 export function publicProduct(catalog, company, id, publicUrl = '') {
   const snapshot = catalog.snapshot(),
     draft = snapshot.edits.find((row) => row.variants.some((v) => v.id === id));
   if (!draft) return null;
   const variant = draft.variants.find((v) => v.id === id),
     profile = company.snapshot().profile;
-  const photos = variant.gallery ?? draft.gallery ?? [];
   const path = '/produk/' + encodeURIComponent(id),
-    image = '/api/public/products/' + encodeURIComponent(id) + '/image';
+    image = imagePath(id);
   return {
     id,
     name:
@@ -26,11 +29,48 @@ export function publicProduct(catalog, company, id, publicUrl = '') {
       (packagingValues(variant).packagingType === 'satuan' ? '' : ' · ' + packagingLabel(variant)),
     brand: draft.brand,
     description: draft.description || profile.description,
-    price: Number(variant.price),
     company: profile.shortName,
     url: publicUrl ? new URL(path, publicUrl).href : path,
     image: publicUrl ? new URL(image, publicUrl).href : image,
-    imageData: photos[0]?.src || (variant.gallery ? '' : draft.image) || '',
+    imageData: variantImageData(draft, variant),
+  };
+}
+// Inline photos (older databases) or photos stored in catalog_photos.
+const SERVABLE_IMAGE =
+  /^(?:data:image\/(?:png|jpeg|webp);base64,|\/api\/catalog\/photos\/[a-f0-9]{64}\.(?:jpg|png|webp)$)/;
+/** Absolute URL of the first product photo the public image route can serve, or ''. */
+export function homePreviewImage(catalog, publicUrl) {
+  for (const draft of catalog.snapshot().edits)
+    for (const variant of draft.variants)
+      if (SERVABLE_IMAGE.test(variantImageData(draft, variant)))
+        return new URL(imagePath(variant.id), publicUrl).href;
+  return '';
+}
+// Icons shipped with the build. The install prompt needs 192 and 512 px PNGs; the maskable one
+// keeps the mark inside the safe zone so Android can crop it to any shape.
+const APP_ICONS = [
+  { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+  { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+];
+const ROOT_FILES = new Set([
+  '/favicon.svg',
+  '/apple-touch-icon.png',
+  ...APP_ICONS.map((icon) => icon.src),
+]);
+/** Web app manifest: lets a phone install the shop to its home screen under the company name. */
+export function appManifest(profile) {
+  return {
+    name: profile.legalName || profile.shortName,
+    short_name: profile.shortName,
+    description: profile.description,
+    lang: 'id',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#0b2b51',
+    icons: APP_ICONS,
   };
 }
 export function productHtml(meta, template) {
@@ -44,7 +84,7 @@ export function productHtml(meta, template) {
       sku: meta.id,
       brand: { '@type': 'Brand', name: meta.brand },
       ...(meta.imageData ? { image: meta.image } : {}),
-      offers: { '@type': 'Offer', priceCurrency: 'IDR', price: meta.price, url: meta.url },
+      // No offer/price: prices are shown only to signed-in accounts.
     })
       .replace(/</g, '\\u003c')
       .replace(/>/g, '\\u003e')
@@ -82,9 +122,7 @@ export function productHtml(meta, template) {
       : '') +
     '<p>' +
     escape(meta.description) +
-    '</p><p>Rp ' +
-    meta.price.toLocaleString('id-ID') +
-    '</p><p>Ketersediaan, kemasan, dan ongkir diperiksa saat memesan.</p><a href="/#/produk/' +
+    '</p><p>Masuk atau daftar akun untuk melihat harga.</p><p>Ketersediaan, kemasan, dan ongkir diperiksa saat memesan.</p><a href="/#/produk/' +
     encodeURIComponent(meta.id) +
     '">Lihat pilihan dan pesan</a></article>';
   return template
@@ -161,7 +199,17 @@ export function createSite(
         );
         return true;
       }
-      if (path.startsWith('/assets/') || path === '/favicon.svg') {
+      if (path === '/manifest.webmanifest') {
+        send(
+          req,
+          res,
+          200,
+          JSON.stringify(appManifest(company.snapshot().profile)),
+          'application/manifest+json; charset=utf-8',
+        );
+        return true;
+      }
+      if (path.startsWith('/assets/') || ROOT_FILES.has(path)) {
         let target;
         try {
           target = resolve(dist, '.' + decodeURIComponent(path));
@@ -241,6 +289,9 @@ export function createSite(
           return true;
         }
         const p = company.snapshot().profile;
+        // Link previews need an absolute image URL, so the photo is only named when the public
+        // address is configured. The first product with a servable photo stands for the shop.
+        const preview = publicUrl ? homePreviewImage(catalog, publicUrl) : '';
         send(
           req,
           res,
@@ -248,7 +299,7 @@ export function createSite(
           // The page title, description and link preview follow the company profile.
           html
             .replace(
-              /<title>[\s\S]*?<\/title>|<meta\s+(?:name="description"|property="og:(?:title|description|site_name)")[^>]*>/gi,
+              /<title>[\s\S]*?<\/title>|<meta\s+(?:name="(?:description|twitter:card)"|property="og:[a-z_:]+")[^>]*>/gi,
               '',
             )
             .replace(
@@ -265,7 +316,18 @@ export function createSite(
                 escape(p.legalName || 'Katalog produk') +
                 '"><meta property="og:description" content="' +
                 escape(p.description) +
-                '"></head>',
+                '"><meta property="og:type" content="website">' +
+                (publicUrl
+                  ? '<meta property="og:url" content="' +
+                    escape(new URL('/', publicUrl).href) +
+                    '">'
+                  : '') +
+                (preview
+                  ? '<meta property="og:image" content="' +
+                    escape(preview) +
+                    '"><meta name="twitter:card" content="summary_large_image">'
+                  : '') +
+                '</head>',
             ),
         );
         return true;

@@ -3,6 +3,7 @@ import useCompany from '../state/useCompany';
 import { useContext } from 'react';
 import { ShopContext } from '../state/useShop';
 import './StoreInfoPage.css';
+import AboutPage from './AboutPage';
 
 const pages = {
   tentang: {
@@ -10,7 +11,7 @@ const pages = {
     intro: 'Temukan produk, ukuran, dan harga dalam satu katalog.',
     sections: [
       {
-        title: 'CV. Belitung Arta Mandiri',
+        title: 'CV. Belitung Artha Mandiri',
         text: 'BAM menyajikan katalog produk yang dapat dijelajahi berdasarkan kategori, PT pemasok, dan merek. Setiap pilihan ukuran memiliki harga tersendiri agar pembeli dapat memilih sesuai kebutuhan.',
       },
       {
@@ -132,7 +133,7 @@ export default function StoreInfoPage({ page }) {
         title: entry.title.replace('BAM', companyProfile.shortName),
         intro: entry.intro.replace('BAM', companyProfile.shortName),
         sections: entry.sections.map((section) => ({
-          title: section.title.replace('CV. Belitung Arta Mandiri', companyProfile.legalName),
+          title: section.title.replace('CV. Belitung Artha Mandiri', companyProfile.legalName),
           text: section.text.replaceAll('BAM', companyProfile.shortName),
         })),
       },
@@ -204,6 +205,12 @@ export default function StoreInfoPage({ page }) {
       text: 'Rekening tujuan berasal dari pengaturan toko. Bukti transfer tersimpan pada server dan hanya dapat dibuka pemilik pesanan serta admin. Email digunakan untuk verifikasi, pemulihan akun dan pembaruan pesanan. Nomor WhatsApp opsional digunakan toko untuk kontak manual dengan persetujuan Anda.',
     };
   }
+  if (workflowUsesServer)
+    // The preview-era note said no official contact existed; on the live server there is one.
+    configured.privasi.sections[3] = {
+      title: 'Pertanyaan tentang data Anda',
+      text: `Hubungi Admin ${companyProfile.shortName} melalui WhatsApp atau email di halaman Tentang ${companyProfile.shortName} untuk menanyakan atau memperbaiki data akun dan toko Anda.`,
+    };
   // Keep historical order details intact, but explain the actual rules for new orders.
   if (workflowUsesServer && company.commerce?.codOnly === true) {
     configured.pengiriman.intro =
@@ -234,6 +241,10 @@ export default function StoreInfoPage({ page }) {
     };
   }
   if (workflowUsesServer && shop?.shared?.enabled) {
+    configured.privasi.sections[2] = {
+      title: 'Pembayaran, toko, dan kontak',
+      text: `Pesanan toko dibayar COD atau transfer BCA, BRI, atau Mandiri sesuai pilihan di keranjang bersama. Data toko dan keranjang dapat dilihat oleh pembeli toko, Sales yang ditugaskan, dan Admin ${companyProfile.shortName}. Email digunakan untuk verifikasi, pemulihan akun, dan pembaruan pesanan.`,
+    };
     configured.tentang.sections[2] = {
       title: 'Belanja melalui toko',
       text: 'Pembeli dan Sales mengisi keranjang bersama. Admin BAM mengunci dan memeriksa keranjang, lalu membuat pesanan final setelah harga dan stok dipastikan.',
@@ -262,6 +273,17 @@ export default function StoreInfoPage({ page }) {
     };
   }
   const content = configured[page] || configured.bantuan;
+  const nav = (
+    <nav className="store-info-nav" aria-label="Halaman informasi">
+      {Object.entries(configured).map(([id, item]) => (
+        <a key={id} href={'#/' + id} aria-current={id === page ? 'page' : undefined}>
+          {item.title}
+        </a>
+      ))}
+    </nav>
+  );
+  // New look (Pengaturan perusahaan → beranda baru) for "Tentang"; switch off for the old page.
+  if (page === 'tentang' && companyProfile.newHome === true) return <AboutPage />;
   return (
     <div className="store-info-page">
       <nav className="shop-breadcrumb" aria-label="Breadcrumb">
@@ -275,13 +297,7 @@ export default function StoreInfoPage({ page }) {
         <p>{content.intro}</p>
       </header>
       <div className="store-info-layout">
-        <nav className="store-info-nav" aria-label="Halaman informasi">
-          {Object.entries(configured).map(([id, item]) => (
-            <a key={id} href={'#/' + id} aria-current={id === page ? 'page' : undefined}>
-              {item.title}
-            </a>
-          ))}
-        </nav>
+        {nav}
         <div className="store-info-content">
           {content.sections.map((section) => (
             <section key={section.title}>

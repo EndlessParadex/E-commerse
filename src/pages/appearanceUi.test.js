@@ -58,6 +58,8 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
     name: 'Akun Pertama',
     email: 'first@example.com',
     address: 'Alamat pertama',
+    street: 'Alamat pertama',
+    villageCode: '19.02.01.1001',
   };
   let saves = 0;
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -167,12 +169,9 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
       container.querySelector('input[value="dark"]').closest('label').textContent.includes('Gelap'),
     );
     await openTab('address');
-    const address = container.querySelector('#account-address');
+    const address = container.querySelector('#account-jalan');
     await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(
-        dom.HTMLTextAreaElement.prototype,
-        'value',
-      ).set;
+      const setter = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value').set;
       setter.call(address, 'Alamat baru belum disimpan');
       address.dispatchEvent(new dom.Event('input', { bubbles: true }));
       await settle();
@@ -197,7 +196,7 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
     await openTab('profile');
     await openTab('address');
     assert.equal(
-      container.querySelector('#account-address'),
+      container.querySelector('#account-jalan'),
       address,
       'tab changes keep the same draft form',
     );
@@ -246,9 +245,16 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
       'saved choice survives a remount',
     );
     assert.deepEqual(details(), { textSize: 'xlarge', accent: 'violet' });
-    assert.equal(container.querySelector('#account-address').value, 'Alamat pertama');
+    assert.equal(container.querySelector('#account-jalan').value, 'Alamat pertama');
 
-    user = { id: 'second', name: 'Budi', email: 'second@example.com', address: 'Alamat kedua' };
+    user = {
+      id: 'second',
+      name: 'Budi',
+      email: 'second@example.com',
+      address: 'Alamat kedua',
+      street: 'Alamat kedua',
+      villageCode: '19.02.01.1001',
+    };
     await render();
     assert.deepEqual(current(), { mode: 'light', background: 'default' });
     assert.deepEqual(details(), { textSize: 'normal', accent: 'blue' });
@@ -264,6 +270,8 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
       name: 'Akun Pertama',
       email: 'first@example.com',
       address: 'Alamat pertama',
+      street: 'Alamat pertama',
+      villageCode: '19.02.01.1001',
     };
     await render();
     assert.deepEqual(current(), { mode: 'dark', background: 'lavender' });
@@ -378,10 +386,47 @@ test('tampilan akun: perubahan langsung, muat ulang, mengikuti perangkat, pergan
     });
     assert.ok(container.querySelector('input[aria-label="Warna aksen (HEX)"]'));
     assert.equal(container.querySelectorAll('.appearance-settings fieldset').length, 4);
+    // Background motion has its own switch, visible in both panels, and stays off while all
+    // interface animation is off.
+    const bgMotion = container.querySelector('.appearance-bg-motion input');
+    assert.equal(page.getAttribute('data-appearance-bg-motion'), 'on');
+    await act(async () => {
+      bgMotion.click();
+      await settle();
+    });
+    assert.equal(page.getAttribute('data-appearance-bg-motion'), 'off');
+    assert.equal(page.getAttribute('data-appearance-motion'), 'on', 'only the background stops');
+    await act(async () => {
+      container.querySelector('.appearance-bg-motion input').click();
+      await settle();
+    });
+    assert.equal(page.getAttribute('data-appearance-bg-motion'), 'on');
+    // Dragging inside the browser's colour picker fires many input events. The picker
+    // closes if its <input> is replaced, so every change must keep the same element.
+    const picker = container.querySelector('input[aria-label="Pilih warna aksen"]');
+    for (const hex of ['#6f73fb', '#5a5ff0', '#4b50e6']) {
+      await act(async () => {
+        // The prototype setter, as a browser does; React ignores a plain property write.
+        Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value').set.call(
+          picker,
+          hex,
+        );
+        picker.dispatchEvent(new dom.Event('input', { bubbles: true }));
+        await settle();
+      });
+    }
+    assert.equal(
+      container.querySelector('input[aria-label="Pilih warna aksen"]'),
+      picker,
+      'the open colour picker keeps its element while the colour changes',
+    );
+    assert.equal(container.querySelector('input[aria-label="Warna aksen (HEX)"]').value, '#4b50e6');
     await act(async () => {
       container.querySelector('.appearance-reset').click();
       await settle();
     });
+    // A change from elsewhere (reset, preset) still updates the HEX text.
+    assert.equal(container.querySelector('input[aria-label="Warna aksen (HEX)"]').value, '#0369a1');
     assert.equal(current().mode, 'light');
     assert.equal(page.style.getPropertyValue('--color-action'), '');
     assert.equal(container.querySelector('.appearance-reset').disabled, true);

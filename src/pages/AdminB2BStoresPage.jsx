@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { accountApi } from '../components/account/accountApi';
 import { useDelivery } from '../state/useDelivery';
+import { canOpenAdmin } from '../state/catalogStaff';
 import useUnsavedChanges from '../state/useUnsavedChanges';
 import ConfirmDialog from '../components/shop/ConfirmDialog';
 import AdminIcon from '../components/admin/AdminIcon';
@@ -573,7 +574,7 @@ function AccountList({ accounts, empty, onRemove, onReplace, busy }) {
 export default function AdminB2BStoresPage() {
   const { user } = useDelivery();
   const owner = user?.isOwner === true;
-  const staff = user?.role === 'admin';
+  const staff = canOpenAdmin(user);
   const [form, setForm] = useState(emptyStore);
   const [newOwner, setNewOwner] = useState(null);
   const [ownerEditor, setOwnerEditor] = useState(false);

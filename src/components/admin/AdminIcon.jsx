@@ -1,6 +1,7 @@
 const paths = {
   overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   orders: 'M7 3h10v4H7z M7 5H5v16h14V5h-2 M8 12h8 M8 16h6',
+  receivables: 'M3 6h18v12H3z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M6 9v.01 M18 15v.01',
   stock: 'M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10 M7.5 5l9 4',
   products: 'M4 4h16v16H4z M4 9h16 M9 9v11 M15 13h2 M15 16h2',
   suppliers: 'M3 4h11v17H3z M14 10h7v11h-7 M7 8h3 M7 12h3 M7 16h3 M17 14h1 M17 17h1',

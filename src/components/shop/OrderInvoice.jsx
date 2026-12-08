@@ -4,14 +4,16 @@ import useCompany from '../../state/useCompany';
 import { rupiah, dateLabel } from './shopPresentation';
 import { invoiceDiscount } from './invoiceDiscount';
 import './Commerce.css';
+import { shortOrderNumber } from '../../data/orderListPresentation';
+import { INVOICE_PAPER, printPageCss } from '../../data/printPaper';
+import { freeOf } from '../../data/orderFree';
+import { orderCredit } from '../../data/codSettlement';
 
 export default function OrderInvoice({ order }) {
   const company = useCompany();
   const [paperFormat, setPaperFormat] = useState('a4');
   const dotMatrix = paperFormat === 'dotMatrix';
-  const paper = dotMatrix
-    ? { size: '241.3mm 279.4mm', margin: '8mm 12.7mm' }
-    : { size: '210mm 297mm', margin: '16mm' };
+  const paper = dotMatrix ? INVOICE_PAPER.dotMatrix : INVOICE_PAPER.a4;
   // Use the seller snapshot saved with this order, not editable current store settings.
   const seller = order.seller || company.profile;
   const payment = order.payment || {};
@@ -19,6 +21,7 @@ export default function OrderInvoice({ order }) {
   const finalized = order.commerceVersion !== 31 || shipping.quoted === true;
   const cod = payment.groupId === 'cod';
   const paid = payment.status === 'paid';
+  const credit = orderCredit(order);
   const paymentLabel = cod ? 'Bayar di Tempat (COD)' : payment.label || 'Pembayaran toko';
   const totalSavings = order.items.reduce(
     (sum, item) => sum + (invoiceDiscount(item)?.savings || 0),
@@ -26,9 +29,11 @@ export default function OrderInvoice({ order }) {
   );
   const paymentStatus = paid
     ? 'Sudah dibayar'
-    : cod
-      ? 'Belum dibayar — saat barang diterima'
-      : 'Belum dikonfirmasi dibayar';
+    : credit
+      ? 'Belum lunas — sisa ' + rupiah(credit.balance) + ', jatuh tempo ' + dateLabel(credit.dueAt)
+      : cod
+        ? 'Belum dibayar — saat barang diterima'
+        : 'Belum dikonfirmasi dibayar';
 
   const invoice = (
     <article
@@ -58,7 +63,9 @@ export default function OrderInvoice({ order }) {
 
       <section className="invoice-reference" aria-label="Identitas pesanan">
         <span>Nomor pesanan</span>
-        <strong>{order.id}</strong>
+        <strong>{shortOrderNumber(order.id)}</strong>
+        {/* The full ID stays on the document for tracing in the system. */}
+        <small className="invoice-reference-full">ID lengkap: {order.id}</small>
       </section>
 
       <div className="invoice-details">
@@ -112,11 +119,13 @@ export default function OrderInvoice({ order }) {
                 <td className="invoice-product">
                   <strong>{item.name}</strong>
                 </td>
-                <td className="invoice-quantity">{item.quantity}</td>
-                <td className="invoice-money">
+                <td className="invoice-quantity" data-label="Qty">
+                  {item.quantity}
+                </td>
+                <td className="invoice-money" data-label="Harga satuan">
                   {rupiah(invoiceDiscount(item)?.oldPrice || item.price)}
                 </td>
-                <td className="invoice-discount">
+                <td className="invoice-discount" data-label="Diskon">
                   {invoiceDiscount(item) ? (
                     <span className="invoice-discount-details">
                       <strong>−{invoiceDiscount(item).percentage}%</strong>
@@ -126,7 +135,32 @@ export default function OrderInvoice({ order }) {
                     <span className="invoice-no-discount">—</span>
                   )}
                 </td>
-                <td className="invoice-money">{rupiah(item.price * item.quantity)}</td>
+                <td className="invoice-money invoice-line-total" data-label="Subtotal">
+                  {rupiah(item.price * item.quantity)}
+                </td>
+              </tr>
+            ))}
+            {order.items.filter(freeOf).map((item) => (
+              <tr key={item.id + ':free'} className="invoice-free-row">
+                <td className="invoice-number">🎁</td>
+                <td className="invoice-product">
+                  <strong>{item.name}</strong>
+                  <small>
+                    Gratis promo{item.promotion?.label ? ' · ' + item.promotion.label : ''}
+                  </small>
+                </td>
+                <td className="invoice-quantity" data-label="Qty">
+                  {freeOf(item)}
+                </td>
+                <td className="invoice-money" data-label="Harga satuan">
+                  {rupiah(0)}
+                </td>
+                <td className="invoice-discount" data-label="Diskon">
+                  <span className="invoice-no-discount">—</span>
+                </td>
+                <td className="invoice-money invoice-line-total" data-label="Subtotal">
+                  GRATIS
+                </td>
               </tr>
             ))}
           </tbody>
@@ -138,18 +172,19 @@ export default function OrderInvoice({ order }) {
           <span>Subtotal barang</span>
           <strong>{rupiah(order.subtotal)}</strong>
         </div>
-        {totalSavings > 0 && (
-          <div className="invoice-summary-row invoice-savings">
-            <span>Total hemat</span>
-            <strong>{rupiah(totalSavings)}</strong>
-          </div>
-        )}
         <div className="invoice-grand-total">
           <span>
             {finalized ? (cod ? 'Total pembayaran COD' : 'Total pembayaran') : 'Subtotal sementara'}
           </span>
           <strong>{rupiah(order.total)}</strong>
         </div>
+        {/* After the total, so nobody reads it as still to be subtracted. */}
+        {totalSavings > 0 && (
+          <div className="invoice-summary-row invoice-savings">
+            <span>Anda hemat (sudah termasuk)</span>
+            <strong>{rupiah(totalSavings)}</strong>
+          </div>
+        )}
       </section>
 
       <div className="invoice-payment-notice">
@@ -162,7 +197,15 @@ export default function OrderInvoice({ order }) {
               : cod
                 ? paid
                   ? 'Pembayaran COD sudah tercatat.'
-                  : 'Bayar total pesanan saat barang diterima, sesuai rincian pesanan ini.'
+                  : credit
+                    ? 'Barang sudah diterima. Diterima ' +
+                      rupiah(credit.received) +
+                      ', sisa ' +
+                      rupiah(credit.balance) +
+                      ' dibayar paling lambat ' +
+                      dateLabel(credit.dueAt) +
+                      '.'
+                    : 'Bayar total pesanan saat barang diterima, sesuai rincian pesanan ini.'
                 : order.total !== order.subtotal
                   ? 'Total akhir mengikuti biaya yang telah disepakati saat pesanan dibuat.'
                   : 'Rincian pembayaran mengikuti status dan metode pada pesanan ini.'}
@@ -217,7 +260,7 @@ export default function OrderInvoice({ order }) {
       {typeof document !== 'undefined' &&
         createPortal(
           <div className={'invoice-print-root invoice-print-root--' + paperFormat}>
-            <style>{`@media print { @page { size: ${paper.size}; margin: ${paper.margin}; } }`}</style>
+            <style>{printPageCss(paper)}</style>
             {invoice}
           </div>,
           document.body,

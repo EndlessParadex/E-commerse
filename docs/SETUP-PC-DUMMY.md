@@ -90,3 +90,29 @@ atau \`data/bam.sqlite\` yang lain.
 
 **Catatan:** Nomor HP toko dalam data contoh hanyalah kontak fiktif. Akun demo
 masuk dengan email, bukan nomor HP, sampai nomor login secara eksplisit dikonfigurasi.
+
+## 6. Database uji besar: 50 akun dan barang acak
+
+Untuk mencoba website dengan data yang lebih ramai, buat database terpisah
+`data/bam-pc-uji.sqlite`. Database demo di atas dan `data/bam.sqlite` tidak disentuh.
+
+```powershell
+npm run seed:pc:uji
+$env:BAM_DB_PATH = "data/bam-pc-uji.sqlite"
+npm run dev:full
+```
+
+Isinya:
+
+- **50 akun**: 1 Owner, 2 Admin, 5 Sales, 30 pembeli toko (masing-masing satu toko), 12 pembeli pribadi.
+- Kata sandi **semua** akun: **`BAM-Uji@2026`** (hanya untuk localhost).
+- Masuk dengan **email atau nomor HP**. Pola email: `owner.uji@bam.test`, `admin1..2.uji@bam.test`,
+  `sales1..5.uji@bam.test`, `toko01..toko30.uji@bam.test`, `pribadi01..pribadi12.uji@bam.test`.
+  Nomor HP dicetak saat seeding selesai.
+- **60 produk acak** (±160 SKU, sebagian stok sengaja habis) di kategori demo.
+- 30 toko dibagi rata ke 5 Sales; jadwal Senin–Sabtu, mingguan dan dua mingguan; 3 toko
+  sengaja tanpa jadwal (muncul di tab "Semua toko").
+- Beberapa keranjang toko terisi dan beberapa pesanan COD pribadi.
+
+Seperti `seed:pc`, perintah ini menolak berjalan bila `data/bam-pc-uji.sqlite` sudah ada. Untuk
+membuat ulang, tutup server lalu pindahkan file tersebut (beserta `-wal`/`-shm`) ke folder arsip.

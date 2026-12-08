@@ -1,6 +1,12 @@
 import useCompany from '../state/useCompany';
 import { useEffect, useRef, useState } from 'react';
-import { validateDelivery } from '../state/deliveryModel';
+import {
+  accountDelivery,
+  shippingForm,
+  usesLegacyAddress,
+  validateShipping,
+} from '../state/deliveryModel';
+import BelitungAddressFields from '../components/account/BelitungAddressFields';
 import { useDelivery } from '../state/useDelivery';
 import AccountMenu from '../components/account/AccountMenu';
 import AccountCenterIcon from '../components/account/AccountCenterIcon';
@@ -29,17 +35,18 @@ const tabs = [
   { id: 'appearance', label: 'Tampilan', icon: 'appearance', description: 'Pengaturan visual' },
 ];
 
+const formFor = (account) => ({
+  ...shippingForm(accountDelivery(account)),
+  storeName: account?.storeName || '',
+});
+
 export default function AccountPage({ section = null }) {
   const { profile: companyProfile } = useCompany();
   const { user, savedLocation, saveLocation, saveAvatar, authLoading, authError } = useDelivery();
   const [photoNotice, setPhotoNotice] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [activeTab, setActiveTab] = useState(section || 'profile');
-  const [values, setValues] = useState(() =>
-    user
-      ? { namaToko: user.name, namaJalan: user.address, storeName: user.storeName || '' }
-      : { namaToko: '', namaJalan: '', storeName: '' },
-  );
+  const [values, setValues] = useState(() => formFor(user));
   const [edited, setEdited] = useState(false);
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState('');
@@ -51,7 +58,7 @@ export default function AccountPage({ section = null }) {
   useEffect(() => {
     if (user && !edited) {
       // oxlint-disable-next-line react/set-state-in-effect
-      setValues({ namaToko: user.name, namaJalan: user.address, storeName: user.storeName || '' });
+      setValues(formFor(user));
     }
   }, [user, edited]);
 
@@ -96,20 +103,22 @@ export default function AccountPage({ section = null }) {
   const save = async (event) => {
     event.preventDefault();
     if (pending.current || photoBusy) return;
-    const nextErrors = validateDelivery(values);
+    const nextErrors = validateShipping(values);
     const storeName = values.storeName.trim();
     if (storeName.length > 100 || (storeName.length > 0 && storeName.length < 2))
-      nextErrors.storeName = 'Nama toko harus kosong atau berisi 2–100 karakter.';
+      nextErrors.storeName = 'Label alamat harus kosong atau berisi 2–100 karakter.';
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       selectTab('address');
       document
         .getElementById(
-          nextErrors.storeName
-            ? 'account-store-name'
-            : nextErrors.namaToko
-              ? 'account-name'
-              : 'account-address',
+          nextErrors.namaToko
+            ? 'account-name'
+            : nextErrors.jalan
+              ? 'account-jalan'
+              : nextErrors.storeName && Object.keys(nextErrors).length === 1
+                ? 'account-store-name'
+                : 'account-desa',
         )
         ?.focus();
       return;
@@ -132,7 +141,7 @@ export default function AccountPage({ section = null }) {
       return;
     }
     setEdited(false);
-    setNotice('Informasi akun, nama toko, dan alamat berhasil diperbarui.');
+    setNotice('Alamat pengiriman berhasil diperbarui.');
   };
 
   if (authLoading)
@@ -163,8 +172,8 @@ export default function AccountPage({ section = null }) {
     {
       id: 'address',
       slug: 'alamat',
-      label: 'Data toko dan alamat',
-      description: 'Nama toko, penerima, dan alamat pengiriman',
+      label: 'Alamat pengiriman',
+      description: 'Penerima, alamat, dan label alamat',
       icon: 'address',
     },
     {
@@ -233,11 +242,11 @@ export default function AccountPage({ section = null }) {
           <header className="account-mobile-page-header">
             <a
               href={section ? '#/akun' : '#/'}
-              aria-label={section ? 'Kembali ke Akun Saya' : 'Kembali ke beranda'}
+              aria-label={section ? 'Kembali ke Akun saya' : 'Kembali ke beranda'}
             >
               <span aria-hidden="true">←</span>
             </a>
-            <h1>{activeMenu?.label || 'Akun Saya'}</h1>
+            <h1>{activeMenu?.label || 'Akun saya'}</h1>
           </header>
           <header className="account-page-heading">
             <span className="section-eyebrow">Ruang pribadi Anda</span>
@@ -335,30 +344,29 @@ export default function AccountPage({ section = null }) {
                     <p>Kelola informasi akun, alamat pengiriman, dan pengaturan keamanan.</p>
                     <div className="account-premium-badges">
                       <span className="account-premium-badge is-active">Akun aktif</span>
-                      <span
-                        className={
-                          'account-premium-badge ' +
-                          (user.emailVerified ? 'is-verified' : 'is-pending')
-                        }
-                      >
-                        <AccountCenterIcon name="mail" size={15} />
-                        {user.emailVerified ? 'Email terverifikasi' : 'Email belum terverifikasi'}
-                      </span>
+                      {user.email ? (
+                        <span
+                          className={
+                            'account-premium-badge ' +
+                            (user.emailVerified ? 'is-verified' : 'is-pending')
+                          }
+                        >
+                          <AccountCenterIcon name="mail" size={15} />
+                          {user.emailVerified ? 'Email terverifikasi' : 'Email belum terverifikasi'}
+                        </span>
+                      ) : (
+                        <span
+                          className={
+                            'account-premium-badge ' +
+                            (user.phoneVerified ? 'is-verified' : 'is-pending')
+                          }
+                        >
+                          {user.phoneVerified
+                            ? 'WhatsApp terverifikasi'
+                            : 'WhatsApp belum terverifikasi'}
+                        </span>
+                      )}
                     </div>
-                  </div>
-                </div>
-                <div className="account-premium-role-card">
-                  <span className="account-premium-role-mark">
-                    <AccountCenterIcon name="shield" size={23} />
-                  </span>
-                  <div>
-                    <small>Jenis akun</small>
-                    <strong>
-                      {user.role === 'admin'
-                        ? `Admin ${companyProfile.shortName}`
-                        : `Pelanggan ${companyProfile.shortName}`}
-                    </strong>
-                    <span>Hak akses mengikuti jenis akun.</span>
                   </div>
                 </div>
               </section>
@@ -393,6 +401,7 @@ export default function AccountPage({ section = null }) {
                         <PhotoUpload
                           id="account-photo"
                           label="Foto profil"
+                          crop={{ fit: 'cover', shape: 'circle' }}
                           value={user.avatar || ''}
                           disabled={saving}
                           onBusyChange={setPhotoBusy}
@@ -418,7 +427,7 @@ export default function AccountPage({ section = null }) {
                           <div>
                             <dt>Email</dt>
                             <dd>
-                              {user.email}
+                              {user.email || 'Tidak diisi'}
                               <AccountEmailStatus key={user.id} />
                             </dd>
                           </div>
@@ -431,17 +440,9 @@ export default function AccountPage({ section = null }) {
                             </dd>
                           </div>
                         </dl>
-                        <button
-                          type="button"
-                          className="account-page-secondary"
-                          onClick={() => openSection('address')}
-                        >
-                          Ubah nama dan alamat <span aria-hidden="true">→</span>
-                        </button>
                         <p className="account-profile-help">
                           Email digunakan untuk masuk ke akun Anda.
                         </p>
-                        <AccountPhone key={user.id} />
                       </div>
                     </div>
                   </div>
@@ -501,7 +502,11 @@ export default function AccountPage({ section = null }) {
                         <div>
                           <strong>Verifikasi email</strong>
                           <small>
-                            {user.emailVerified ? 'Sudah terverifikasi' : 'Belum terverifikasi'}
+                            {!user.email
+                              ? 'Tidak memakai email'
+                              : user.emailVerified
+                                ? 'Sudah terverifikasi'
+                                : 'Belum terverifikasi'}
                           </small>
                         </div>
                         <button type="button" onClick={() => openSection('security')}>
@@ -514,16 +519,15 @@ export default function AccountPage({ section = null }) {
                         </span>
                         <div>
                           <strong>Kata sandi</strong>
-                          <small>
-                            {user.role === 'admin'
-                              ? 'Dapat diubah pada pengaturan keamanan'
-                              : 'Hubungi Admin untuk bantuan akun'}
-                          </small>
+                          <small>Dapat diubah pada pengaturan keamanan</small>
                         </div>
                         <button type="button" onClick={() => openSection('security')}>
                           Lihat
                         </button>
                       </div>
+                    </section>
+                    <section className="account-premium-aside-card account-premium-phone-card">
+                      <AccountPhone key={user.id} />
                     </section>
                   </div>
                 </div>
@@ -539,32 +543,7 @@ export default function AccountPage({ section = null }) {
                 <form onSubmit={save} noValidate>
                   <div className="account-panel-heading">
                     <h2>Alamat pengiriman</h2>
-                    <p>
-                      Nama toko tampil pada “Kirim ke”; nama penerima dan alamat tetap digunakan
-                      untuk checkout.
-                    </p>
-                  </div>
-                  <div className="account-field">
-                    <label htmlFor="account-store-name">Nama toko (opsional)</label>
-                    <input
-                      id="account-store-name"
-                      disabled={saving}
-                      type="text"
-                      maxLength={100}
-                      value={values.storeName}
-                      onChange={(event) => update('storeName', event.target.value)}
-                      placeholder="Contoh: Toko Endless"
-                      aria-invalid={Boolean(errors.storeName)}
-                      aria-describedby={errors.storeName ? 'account-store-name-error' : undefined}
-                    />
-                    {errors.storeName && (
-                      <p className="account-error" id="account-store-name-error">
-                        {errors.storeName}
-                      </p>
-                    )}
-                    <p className="account-profile-help">
-                      Kosongkan jika tidak memiliki toko. Nama pribadi tetap terpisah.
-                    </p>
+                    <p>Nama penerima dan alamat ini dipakai untuk checkout dan pengantaran.</p>
                   </div>
                   <div className="account-field">
                     <label htmlFor="account-name">Nama penerima</label>
@@ -585,24 +564,63 @@ export default function AccountPage({ section = null }) {
                       </p>
                     )}
                   </div>
+                  {usesLegacyAddress(values) && (
+                    <p className="account-notice" role="note">
+                      Alamat lama: {values.legacy}. Isi nama jalan dan pilih kelurahan/desa untuk
+                      memperbaruinya.
+                    </p>
+                  )}
+                  <BelitungAddressFields
+                    idPrefix="account"
+                    value={values}
+                    errors={errors}
+                    disabled={saving}
+                    onChange={update}
+                    classes={{
+                      field: 'account-field',
+                      error: 'account-error',
+                      hint: 'account-profile-help',
+                    }}
+                  />
                   <div className="account-field">
-                    <label htmlFor="account-address">Alamat lengkap</label>
-                    <textarea
-                      id="account-address"
+                    <label htmlFor="account-store-name">Label alamat (opsional)</label>
+                    {/* Only names this address in "Kirim ke"; not printed on invoices. */}
+                    <div className="account-label-presets" role="group" aria-label="Pilihan cepat">
+                      {['Rumah', 'Toko', 'Gudang', 'Kantor'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={saving}
+                          aria-pressed={values.storeName.trim() === preset}
+                          onClick={() => update('storeName', preset)}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      id="account-store-name"
                       disabled={saving}
-                      rows={4}
-                      maxLength={500}
-                      autoComplete="street-address"
-                      value={values.namaJalan}
-                      onChange={(event) => update('namaJalan', event.target.value)}
-                      aria-invalid={Boolean(errors.namaJalan)}
-                      aria-describedby={errors.namaJalan ? 'account-address-error' : undefined}
+                      type="text"
+                      maxLength={100}
+                      value={values.storeName}
+                      onChange={(event) => update('storeName', event.target.value)}
+                      placeholder="Contoh: Rumah atau Toko Sinar Jaya"
+                      aria-invalid={Boolean(errors.storeName)}
+                      aria-describedby={
+                        errors.storeName
+                          ? 'account-store-name-error account-store-name-help'
+                          : 'account-store-name-help'
+                      }
                     />
-                    {errors.namaJalan && (
-                      <p className="account-error" id="account-address-error">
-                        {errors.namaJalan}
+                    {errors.storeName && (
+                      <p className="account-error" id="account-store-name-error">
+                        {errors.storeName}
                       </p>
                     )}
+                    <p className="account-profile-help" id="account-store-name-help">
+                      Ditampilkan di “Kirim ke” supaya alamat mudah dikenali.
+                    </p>
                   </div>
                   {notice && (
                     <p
@@ -668,42 +686,6 @@ export default function AccountPage({ section = null }) {
               </section>
             </div>
           </div>
-          <nav className="account-premium-shortcuts" aria-label="Akses cepat akun">
-            <a href="#/pesanan" className="account-premium-shortcut is-orders">
-              <span className="account-premium-shortcut-icon">
-                <AccountCenterIcon name="orders" size={27} />
-              </span>
-              <span>
-                <strong>Pesanan saya</strong>
-                <small>Lihat dan kelola riwayat pesanan Anda.</small>
-              </span>
-              <AccountCenterIcon name="chevron" />
-            </a>
-            <a href="#/favorit" className="account-premium-shortcut is-favorite">
-              <span className="account-premium-shortcut-icon">
-                <AccountCenterIcon name="favorite" size={27} />
-              </span>
-              <span>
-                <strong>Favorit</strong>
-                <small>Produk tersimpan untuk memudahkan belanja.</small>
-              </span>
-              <AccountCenterIcon name="chevron" />
-            </a>
-            <button
-              type="button"
-              className="account-premium-shortcut is-calendar"
-              onClick={() => openSection('calendar')}
-            >
-              <span className="account-premium-shortcut-icon">
-                <AccountCenterIcon name="calendar" size={27} />
-              </span>
-              <span>
-                <strong>Kalender pengiriman</strong>
-                <small>Lihat informasi jadwal pengiriman.</small>
-              </span>
-              <AccountCenterIcon name="chevron" />
-            </button>
-          </nav>
         </>
       )}
     </div>

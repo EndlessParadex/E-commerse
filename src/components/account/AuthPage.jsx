@@ -1,8 +1,9 @@
 import useCompany from '../../state/useCompany';
-import { useRef, useState } from 'react';
-import { ActionIcon } from '../shop/ShopIcon';
+import { useEffect, useRef, useState } from 'react';
 import { validateAuth } from './authValidation';
 import { useDelivery } from '../../state/useDelivery';
+import BelitungAddressFields from './BelitungAddressFields';
+import { takeReturnRoute } from './guestAccess';
 import './AuthPage.css';
 
 function EyeIcon({ visible }) {
@@ -27,13 +28,27 @@ function EyeIcon({ visible }) {
 
 export default function AuthPage({ mode }) {
   const { profile: companyProfile } = useCompany();
+  const [autoApprove, setAutoApprove] = useState(null);
+  const [showEmail, setShowEmail] = useState(false);
+  useEffect(() => {
+    if (mode !== 'register') return undefined;
+    let live = true;
+    fetch('/api/auth/registration-mode', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => live && setAutoApprove(payload?.autoApprove === true))
+      .catch(() => live && setAutoApprove(false));
+    return () => {
+      live = false;
+    };
+  }, [mode]);
   const isRegister = mode === 'register';
   const { setUser } = useDelivery();
   const formRef = useRef(null);
   const [values, setValues] = useState({
     name: '',
     phone: '',
-    address: '',
+    jalan: '',
+    desa: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -43,13 +58,14 @@ export default function AuthPage({ mode }) {
   const [notice, setNotice] = useState('');
   const [registrationSent, setRegistrationSent] = useState(false);
   const [registrationEmailReady, setRegistrationEmailReady] = useState(false);
+  const [registeredWithEmail, setRegisteredWithEmail] = useState(false);
   const [resendNotice, setResendNotice] = useState('');
   const [resending, setResending] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
-  const update = (event) => {
-    const { name, value } = event.target;
+  const update = (event) => setField(event.target.name, event.target.value);
+  const setField = (name, value) => {
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({
       ...current,
@@ -62,7 +78,11 @@ export default function AuthPage({ mode }) {
   const submit = async (event) => {
     event.preventDefault();
     if (pending.current) return;
-    const nextErrors = validateAuth(values, mode);
+    // Registration shows one password field with a show/hide button, so it confirms itself.
+    const nextErrors = validateAuth(
+      isRegister ? { ...values, confirmPassword: values.password } : values,
+      mode,
+    );
     setErrors(nextErrors);
     setNotice('');
     const firstError = Object.keys(nextErrors)[0];
@@ -80,15 +100,16 @@ export default function AuthPage({ mode }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           name: values.name,
-          address: values.address,
-          email: values.email,
+          ...(isRegister ? { street: values.jalan, villageCode: values.desa } : {}),
+          email: values.email.trim(),
           ...(isRegister ? { phone: values.phone } : {}),
           password: values.password,
         }),
       });
       const payload = await response.json();
       if (!response.ok) {
-        setErrors(payload.errors || {});
+        const { street, villageCode, ...rest } = payload.errors || {};
+        setErrors({ ...rest, jalan: street, desa: villageCode });
         setNotice(
           payload.errors?.form ||
             (response.status === 429
@@ -99,8 +120,11 @@ export default function AuthPage({ mode }) {
       }
       if (isRegister && !payload.user) {
         setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
-        setNotice(payload.message || 'Periksa email untuk melanjutkan pendaftaran.');
+        setNotice(
+          payload.message || 'Pendaftaran diterima. Tunggu persetujuan Admin atau Pemilik.',
+        );
         setRegistrationEmailReady(payload.emailReady === true);
+        setRegisteredWithEmail(payload.withEmail !== false && Boolean(values.email.trim()));
         setResendNotice('');
         setRegistrationSent(true);
         return;
@@ -113,7 +137,7 @@ export default function AuthPage({ mode }) {
           ? '/admin'
           : payload.user.canViewCustomers
             ? '/pelanggan'
-            : '/';
+            : takeReturnRoute() || '/';
     } catch {
       setNotice('Belum dapat terhubung ke layanan akun. Periksa koneksi lalu coba lagi.');
     } finally {
@@ -147,11 +171,11 @@ export default function AuthPage({ mode }) {
     }
   };
 
-  const field = (name, label, type, autoComplete, placeholder) => {
+  const field = (name, label, type, autoComplete, placeholder, { optional = false, help } = {}) => {
     const isPassword = type === 'password';
     const hint = isRegister && name === 'password';
     const describedBy =
-      [hint ? 'password-hint' : '', errors[name] ? `${name}-error` : '']
+      [hint ? 'password-hint' : '', help ? `${name}-help` : '', errors[name] ? `${name}-error` : '']
         .filter(Boolean)
         .join(' ') || undefined;
     return (
@@ -167,7 +191,7 @@ export default function AuthPage({ mode }) {
             onChange={update}
             autoComplete={autoComplete}
             placeholder={placeholder}
-            required
+            required={!optional}
             aria-invalid={Boolean(errors[name])}
             aria-describedby={describedBy}
             maxLength={isPassword ? 128 : name === 'name' ? 100 : name === 'phone' ? 40 : 254}
@@ -192,6 +216,11 @@ export default function AuthPage({ mode }) {
             Minimal 8 karakter.
           </p>
         )}
+        {help && (
+          <p className="auth-hint" id={`${name}-help`}>
+            {help}
+          </p>
+        )}
         {errors[name] && (
           <p className="auth-error" id={`${name}-error`}>
             {errors[name]}
@@ -211,30 +240,68 @@ export default function AuthPage({ mode }) {
       <div className="auth-layout">
         <aside className="auth-intro">
           <span className="auth-brand">{companyProfile.shortName}.</span>
-          <div className="auth-intro-icon">
-            <ActionIcon account />
-          </div>
-          <h2>{isRegister ? 'Mulai dari satu akun.' : 'Selamat datang kembali.'}</h2>
-          <p>Temukan kosmetik, snack, dan kebutuhan harian pilihan dalam satu tempat.</p>
-          <div className="auth-intro-tags">
-            <span>Kosmetik</span>
-            <span>Snack</span>
-            <span>Kebutuhan harian</span>
-          </div>
+          <h2>
+            {isRegister ? 'Daftar sekali, belanja grosir kapan saja.' : 'Selamat datang kembali.'}
+          </h2>
+          <p>
+            Kebutuhan toko dari {companyProfile.legalName || companyProfile.shortName}, diantar
+            sopir sendiri.
+          </p>
+          {isRegister ? (
+            <ol className="auth-steps">
+              <li>
+                <span aria-hidden="true">1</span>
+                <div>
+                  <strong>Isi data dan alamat toko</strong>
+                  <small>Sekitar satu menit</small>
+                </div>
+              </li>
+              <li>
+                <span aria-hidden="true">2</span>
+                <div>
+                  <strong>Konfirmasi nomor WhatsApp</strong>
+                  <small>Sebelum pesanan pertama</small>
+                </div>
+              </li>
+              <li>
+                <span aria-hidden="true">3</span>
+                <div>
+                  <strong>Pesan, bayar saat barang tiba</strong>
+                  <small>Diantar sopir {companyProfile.shortName} ke toko Anda</small>
+                </div>
+              </li>
+            </ol>
+          ) : (
+            <ul className="auth-intro-tags">
+              <li>Bayar di tempat (COD)</li>
+              <li>Harga per renceng, pack, dus</li>
+              <li>Status pesanan jelas</li>
+            </ul>
+          )}
+          {companyProfile.phone && (
+            <p className="auth-help">
+              Butuh bantuan? Hubungi {companyProfile.shortName} di{' '}
+              <strong>{companyProfile.phone}</strong>
+            </p>
+          )}
         </aside>
         <section className="auth-card" aria-labelledby="auth-title">
           <header>
             <h1 id="auth-title">{isRegister ? 'Buat akun' : 'Masuk ke akun'}</h1>
             <p>
-              {isRegister
-                ? 'Daftar sebagai pembeli. Akun harus disetujui Admin atau Pemilik sebelum dapat masuk.'
-                : 'Gunakan email atau nomor HP dengan kata sandi Anda.'}
+              {!isRegister
+                ? 'Gunakan email atau nomor HP dengan kata sandi Anda.'
+                : autoApprove === null
+                  ? 'Daftar sebagai pembeli.'
+                  : autoApprove
+                    ? 'Daftar sebagai pembeli. Akun langsung aktif setelah daftar.'
+                    : 'Daftar sebagai pembeli. Setelah daftar, akun diperiksa Admin sebelum bisa masuk.'}
             </p>
           </header>
-          {!registrationSent && (
+          {!registrationSent && !isRegister && (
             <p className="auth-preview-note">
               {isRegister
-                ? 'Nama penerima dan alamat digunakan untuk checkout. Nama toko dapat diatur melalui Akun Saya → Alamat.'
+                ? 'Nama penerima dan alamat digunakan untuk checkout. Label alamat (misalnya Rumah atau Toko) dapat diatur di Akun saya → Alamat.'
                 : 'Masuk untuk menggunakan alamat akun pada “Kirim ke” dan checkout.'}
             </p>
           )}
@@ -244,22 +311,30 @@ export default function AuthPage({ mode }) {
               <p className="auth-submit-notice" role="status">
                 {notice}
               </p>
-              <ol>
-                <li>
-                  {registrationEmailReady
-                    ? 'Periksa kotak masuk atau spam. Tautan verifikasi dikirim otomatis jika akun baru berhasil dibuat.'
-                    : 'Pengiriman email belum tersedia. Hubungi pengelola toko untuk bantuan verifikasi.'}
-                </li>
-                <li>
-                  Admin atau Pemilik akan memeriksa pendaftaran Anda. Verifikasi email dapat
-                  dilakukan sambil menunggu.
-                </li>
-                <li>
-                  Setelah disetujui, masuk memakai kata sandi pendaftaran. Email harus terverifikasi
-                  sebelum memesan.
-                </li>
-              </ol>
-              {registrationEmailReady && (
+              {registeredWithEmail ? (
+                <ol>
+                  <li>
+                    {registrationEmailReady
+                      ? 'Periksa kotak masuk atau spam. Tautan verifikasi dikirim otomatis jika akun baru berhasil dibuat.'
+                      : 'Pengiriman email belum tersedia. Anda tetap dapat memakai nomor WhatsApp.'}
+                  </li>
+                  <li>Admin atau Pemilik akan memeriksa pendaftaran Anda.</li>
+                  <li>
+                    Setelah disetujui, masuk dengan email atau nomor HP. Sebelum memesan, konfirmasi
+                    email atau nomor WhatsApp.
+                  </li>
+                </ol>
+              ) : (
+                <ol>
+                  <li>Admin atau Pemilik akan memeriksa pendaftaran Anda.</li>
+                  <li>Setelah disetujui, masuk dengan nomor HP dan kata sandi.</li>
+                  <li>
+                    Buka Akun saya → Profil, lalu konfirmasi nomor WhatsApp dengan kode yang
+                    dikirim. Setelah itu Anda dapat memesan.
+                  </li>
+                </ol>
+              )}
+              {registrationEmailReady && registeredWithEmail && (
                 <div className="auth-registration-help">
                   <p>
                     Belum ada email? Tunggu beberapa menit, periksa spam, lalu gunakan tombol
@@ -288,64 +363,86 @@ export default function AuthPage({ mode }) {
                   setResendNotice('');
                 }}
               >
-                Daftar dengan email lain
+                Ubah data pendaftaran
               </button>
             </div>
           ) : (
             <form ref={formRef} onSubmit={submit} noValidate aria-busy={busy}>
-              {isRegister && field('name', 'Nama lengkap', 'text', 'name', 'Nama lengkap Anda')}
-              {isRegister && field('phone', 'Nomor HP / WhatsApp', 'tel', 'tel', '081234567890')}
-              {isRegister && (
-                <div className="auth-field">
-                  <label htmlFor="auth-address">Alamat lengkap</label>
-                  <div className={`auth-input-wrap${errors.address ? ' has-error' : ''}`}>
-                    <textarea
-                      id="auth-address"
-                      name="address"
-                      value={values.address}
+              {isRegister ? (
+                <>
+                  <fieldset className="auth-group">
+                    <legend>
+                      <span aria-hidden="true">1</span> Kontak
+                    </legend>
+                    {field('name', 'Nama lengkap', 'text', 'name', 'Nama lengkap Anda')}
+                    {field('phone', 'Nomor HP / WhatsApp', 'tel', 'tel', '081234567890', {
+                      help: 'Dipakai untuk masuk dan untuk konfirmasi pesanan lewat WhatsApp.',
+                    })}
+                    {showEmail || values.email || errors.email ? (
+                      field('email', 'Email (opsional)', 'email', 'email', 'nama@contoh.com', {
+                        optional: true,
+                        help: 'Boleh dikosongkan. Tanpa email, masuk dan pemulihan kata sandi memakai nomor HP.',
+                      })
+                    ) : (
+                      <button
+                        type="button"
+                        className="auth-add-email"
+                        onClick={() => setShowEmail(true)}
+                        disabled={busy}
+                      >
+                        + Tambah email (opsional)
+                      </button>
+                    )}
+                  </fieldset>
+                  <fieldset className="auth-group">
+                    <legend>
+                      <span aria-hidden="true">2</span> Alamat pengiriman
+                    </legend>
+                    <BelitungAddressFields
+                      idPrefix="auth"
+                      value={values}
+                      errors={errors}
                       disabled={busy}
-                      onChange={update}
-                      rows={3}
-                      maxLength={500}
-                      autoComplete="street-address"
-                      required
-                      placeholder="Nama jalan, nomor rumah, kelurahan, kecamatan, kota, provinsi, dan kode pos"
-                      aria-invalid={Boolean(errors.address)}
-                      aria-describedby={`address-hint${errors.address ? ' address-error' : ''}`}
+                      onChange={setField}
+                      classes={{
+                        field: 'auth-field',
+                        error: 'auth-error',
+                        hint: 'auth-hint',
+                        wrap: 'auth-input-wrap',
+                      }}
                     />
-                  </div>
-                  <p id="address-hint" className="auth-hint">
-                    Nama lengkap digunakan sebagai nama penerima pada “Kirim ke”.
-                  </p>
-                  {errors.address && (
-                    <p id="address-error" className="auth-error">
-                      {errors.address}
-                    </p>
+                  </fieldset>
+                  <fieldset className="auth-group">
+                    <legend>
+                      <span aria-hidden="true">3</span> Kata sandi
+                    </legend>
+                    {field(
+                      'password',
+                      'Kata sandi',
+                      'password',
+                      'new-password',
+                      'Masukkan kata sandi',
+                    )}
+                  </fieldset>
+                </>
+              ) : (
+                <>
+                  {field(
+                    'email',
+                    'Email atau Nomor HP',
+                    'text',
+                    'username',
+                    'nama@contoh.com atau 081234567890',
                   )}
-                </div>
+                  {field(
+                    'password',
+                    'Kata sandi',
+                    'password',
+                    'current-password',
+                    'Masukkan kata sandi',
+                  )}
+                </>
               )}
-              {field(
-                'email',
-                isRegister ? 'Email' : 'Email atau Nomor HP',
-                isRegister ? 'email' : 'text',
-                isRegister ? 'email' : 'username',
-                isRegister ? 'nama@contoh.com' : 'nama@contoh.com atau 081234567890',
-              )}
-              {field(
-                'password',
-                'Kata sandi',
-                'password',
-                isRegister ? 'new-password' : 'current-password',
-                'Masukkan kata sandi',
-              )}
-              {isRegister &&
-                field(
-                  'confirmPassword',
-                  'Konfirmasi kata sandi',
-                  'password',
-                  'new-password',
-                  'Ulangi kata sandi',
-                )}
               {notice && (
                 <p className="auth-submit-notice" role="status">
                   {notice}
@@ -354,20 +451,26 @@ export default function AuthPage({ mode }) {
               <button className="shop-primary auth-submit" type="submit" disabled={busy}>
                 {busy ? 'Mohon tunggu…' : isRegister ? 'Daftar akun' : 'Masuk'}
               </button>
+              {!isRegister && (
+                <p className="auth-forgot">
+                  <a href="#/forgot-password">Lupa kata sandi?</a>
+                </p>
+              )}
             </form>
           )}
-          <p className="auth-switch">
-            {!isRegister && (
-              <>
-                <a href="#/forgot-password">Lupa kata sandi?</a>
-                <br />
-              </>
-            )}
-            {isRegister ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}
-            <a href={isRegister ? '#/login' : '#/daftar'}>
-              {isRegister ? 'Masuk' : 'Daftar sekarang'}
-            </a>
-          </p>
+          {!isRegister && (
+            <div className="auth-register-cta">
+              <p>Belum punya akun?</p>
+              <a className="auth-register-button" href="#/daftar">
+                Daftar akun baru
+              </a>
+            </div>
+          )}
+          {isRegister && (
+            <p className="auth-switch">
+              Sudah punya akun? <a href="#/login">Masuk</a>
+            </p>
+          )}
         </section>
       </div>
     </div>

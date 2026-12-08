@@ -1,21 +1,26 @@
 import { workflowUsesServer } from '../../data/adminStore';
-import useCompany from '../../state/useCompany';
 import { useEffect, useRef, useState } from 'react';
 import { products, productVariants } from '../../data/products';
 import { categoryBy, categoryHref } from '../../data/catalog';
 import { suppliers } from '../../data/suppliers';
 import { productDescriptions } from '../../data/productDescriptions';
 import { useShop } from '../../state/useShop';
+import UnitPrice from './UnitPrice';
+import ProductPromotion from './ProductPromotion';
 import './ProductDetailPage.css';
 import ProductGallery from './ProductGallery';
+import { productGallery } from '../../data/productGallery';
+import { announceCartAdd } from '../../state/cartFeedback';
 import ProductPurchasePanel from './ProductPurchasePanel';
 import ProductInformation from './ProductInformation';
 import ProductReviews from './ProductReviews';
+import RecommendedProducts from './RecommendedProducts';
+import { similarProducts } from '../../data/recommendations';
 import StarRating from './StarRating';
 import { rupiah } from './shopPresentation';
 import { purchaseStockLabel, soldStockLabel } from '../../data/productStockPresentation';
 import {
-  packagingTypes,
+  compareVariants,
   packagingValues,
   sizeKey,
   variantForSize,
@@ -25,12 +30,12 @@ import {
   purchasePackagingLabel,
   purchaseProductName,
 } from '../../data/packagingPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const heartPath =
   'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z';
 
 export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) {
-  const { profile: companyProfile, commerce } = useCompany();
   const [selectedId, setSelectedId] = useState(productId);
   const product = products.find((item) => item.id === selectedId);
   const variants = productVariants(productId);
@@ -66,7 +71,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
     return (
       <div className="shop-page">
         <h1>Produk tidak ditemukan</h1>
-        <p>Produk yang kamu cari tidak tersedia.</p>
+        <p>Produk yang Anda cari tidak tersedia.</p>
         <a className="shop-primary" href="#/">
           Kembali ke katalog
         </a>
@@ -97,15 +102,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
   const sizes = [...new Map(variants.map((variant) => [sizeKey(variant), variant])).values()];
   const packages = variants
     .filter((variant) => sizeKey(variant) === sizeKey(product))
-    .sort((a, b) => {
-      const first = packagingValues(a);
-      const second = packagingValues(b);
-      return (
-        packagingTypes.findIndex((entry) => entry.id === first.packagingType) -
-          packagingTypes.findIndex((entry) => entry.id === second.packagingType) ||
-        first.unitsPerPackage - second.unitsPerPackage
-      );
-    });
+    .sort(compareVariants);
   const selectVariant = (variant) => {
     setSelectedId(variant.id);
     setQuantity(1);
@@ -121,7 +118,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
     window.clearTimeout(feedbackTimer.current);
   };
 
-  const addToCart = (goToCart = false) => {
+  const addToCart = () => {
     if (remaining < 1) return;
     if (quantity > remaining) {
       setAddError('Stok atau isi keranjang berubah. Kurangi jumlah sebelum menambahkan barang.');
@@ -140,8 +137,14 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
       setAddError('');
       setAdded(true);
       window.clearTimeout(feedbackTimer.current);
-      feedbackTimer.current = window.setTimeout(() => setAdded(false), 1800);
-      if (goToCart) window.location.assign('#/keranjang');
+      // Long enough to reach the "Lihat keranjang" link under the button.
+      feedbackTimer.current = window.setTimeout(() => setAdded(false), 4000);
+      const photo = productGallery(product)[0];
+      announceCartAdd({
+        product: { ...product, image: photo?.src, imageAlt: photo?.alt },
+        quantity,
+        source: document.querySelector('.product-detail-card .bam-product-media'),
+      });
     };
     const result = addItem(product, quantity);
     if (result && typeof result.then === 'function') void result.then(finish);
@@ -240,7 +243,14 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
                   </>
                 )}
               </div>
-              <p className="detail-package-price">Harga untuk {purchasePackagingLabel(product)}</p>
+              <p className="detail-package-price">
+                Harga untuk {purchasePackagingLabel(product)}
+                <UnitPrice packaging={product} price={product.price} />
+              </p>
+              <ProductPromotion
+                variantId={product.id}
+                unit={purchasePackagingLabel(product).replace(/^1 /, '')}
+              />
               <div className="detail-divider" />
               <div
                 className="detail-selection"
@@ -265,7 +275,7 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
                             checked={selected}
                             onChange={() => selectVariant(variant)}
                           />
-                          <span>{size.sizeLabel}</span>
+                          <span>{displaySize(size.sizeLabel)}</span>
                         </label>
                       );
                     })}
@@ -305,17 +315,9 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
                 supplier={supplier}
                 subcategory={subcategory}
                 description={description}
-                companyProfile={companyProfile}
-                sharedCart={shared}
-                codOnly={commerce?.codOnly === true}
               />
             </section>
           </div>
-          <button className="bam-button-secondary commerce-share" type="button" onClick={share}>
-            Bagikan produk
-          </button>
-          {shareMessage && <p role="status">{shareMessage}</p>}
-
           <ProductReviews groupId={product.groupId} />
         </div>
         <aside className="detail-purchase-rail">
@@ -334,21 +336,47 @@ export default function ProductDetailPage({ productId, returnTo = '/cari?q=' }) 
             sharedCart={shared}
             cartMode={cartMode}
             onCartMode={chooseCartMode}
+            onShare={share}
+            shareMessage={shareMessage}
           />
         </aside>
       </div>
+      <RecommendedProducts
+        id="similar-products-title"
+        title="Barang serupa"
+        caption={'Pilihan lain dari ' + (subcategory?.name || product.category) + '.'}
+        items={similarProducts(product, products, {
+          isAvailable: (item) => {
+            const state = stockFor(item);
+            return (
+              !state.failed &&
+              (state.inStock ?? state.available >= packagingValues(item).unitsPerPackage)
+            );
+          },
+        })}
+        link={{
+          href: categoryHref(product.categoryId, product.subcategoryId),
+          label: 'Lihat semua',
+        }}
+      />
       <div className="detail-mobile-purchase" aria-label="Pembelian cepat">
         <div>
           <span>{purchasePackagingLabel(product, quantity)}</span>
           <strong>{rupiah(product.price * quantity)}</strong>
         </div>
+        {/* Phones add and stay on the product, like the desktop "Tambah ke keranjang";
+            the cart popup offers the way to the cart. */}
         <button
           type="button"
-          className="detail-mobile-buy"
+          className={'detail-mobile-buy' + (added ? ' is-added' : '')}
           disabled={!remaining}
-          onClick={() => addToCart(true)}
+          onClick={addToCart}
         >
-          {shared?.enabled ? 'Tambah dan buka keranjang' : 'Beli sekarang'}
+          {added
+            ? 'Masuk keranjang ✓'
+            : shared?.enabled
+              ? 'Tambah ke keranjang toko'
+              : 'Tambah ke keranjang'}
         </button>
       </div>
     </div>

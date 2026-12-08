@@ -69,6 +69,18 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
     });
   const button = (text) =>
     [...container.querySelectorAll('button')].find((element) => element.textContent === text);
+  // The product page has one button: add, then open the cart (as the cart popup does).
+  const buyNow = async () => {
+    await click(container.querySelector('.detail-buy'));
+    await act(async () => {
+      const changed = new Promise((resolve) =>
+        dom.addEventListener('hashchange', resolve, { once: true }),
+      );
+      dom.location.hash = '/keranjang';
+      await changed;
+      await settle();
+    });
+  };
   const fill = (selector, value) =>
     act(async () => {
       const element = container.querySelector(selector);
@@ -115,17 +127,22 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
     assert.equal(container.querySelector('.product-back-link').getAttribute('href'), '#' + start);
     await click(container.querySelector('.product-back-link'));
     assert.equal(dom.location.hash, '#' + start);
-    // Sort is now a theme-aware custom dropdown rather than a native <select>.
+    // Owner's request: no filter panel and no price sorting, only a category choice.
+    assert.equal(container.querySelector('.category-filter'), null);
     assert.equal(
       container.querySelector(
         '.catalog-toolbar .catalog-search-trigger .catalog-search-current-name',
       )?.textContent,
-      'Harga terendah',
+      'Snack & Makanan',
+      'the toolbar dropdown is Kategori, showing the chosen category',
     );
-    assert.equal(container.querySelectorAll('.catalog-filter-chips a').length, 4);
+    assert.doesNotMatch(container.textContent, /Harga terendah|Harga tertinggi|Filter & Urutkan/);
+    // Category and subcategory are visible in the dropdown and pills; chips only show the
+    // supplier and brand filters, which have no other control on this page.
+    assert.equal(container.querySelectorAll('.catalog-filter-chips a').length, 2);
     await click(container.querySelector('.product-image'));
     await click(container.querySelector('input[name="product-size"][value="snack-pedas-23g"]'));
-    await click(button('Beli sekarang'));
+    await buyNow();
     assert.match(container.querySelector('h1').textContent, /Keranjang belanja/);
     await click(button('Batalkan belanja'));
     assert.ok(container.querySelector('dialog[open]'));
@@ -146,7 +163,8 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
     assert.ok(container.querySelector('#checkout-name[aria-invalid="true"]'));
     assert.equal(orders.readOrders(dom.sessionStorage).length, 0);
     await fill('#checkout-name', 'Pembeli Uji');
-    await fill('#checkout-address', 'Alamat untuk pengujian frontend');
+    await fill('#checkout-jalan', 'Alamat untuk pengujian frontend');
+    await fill('#checkout-desa', '19.02.01.1001');
     const group = (label) =>
       [...container.querySelectorAll('.payment-group-options button')].find((element) =>
         element.textContent.endsWith(label),
@@ -203,10 +221,11 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
       dom.location.hash = '/produk/snack-pedas-23g';
       await settle();
     });
-    await click(button('Beli sekarang'));
+    await buyNow();
     await click(container.querySelector('a[href="#/checkout"]'));
     await fill('#checkout-name', 'Pembeli Uji');
-    await fill('#checkout-address', 'Alamat untuk pengujian frontend');
+    await fill('#checkout-jalan', 'Alamat untuk pengujian frontend');
+    await fill('#checkout-desa', '19.02.01.1001');
     const variant = seed.edits
       .find((item) => item.groupId === 'snack-pedas')
       .variants.find((item) => item.id === 'snack-pedas-23g');
@@ -232,7 +251,7 @@ test('pembeli: filter dan kembali, validasi checkout, pilihan pembayaran, pembat
       dom.location.hash = '/produk/snack-pedas-23g';
       await settle();
     });
-    await click(button('Beli sekarang'));
+    await buyNow();
     await click(button('Batalkan belanja'));
     await click(container.querySelector('dialog input[type="checkbox"]'));
     await click(button('Ya, batalkan'));

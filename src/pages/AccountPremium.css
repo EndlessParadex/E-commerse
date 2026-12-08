@@ -986,3 +986,218 @@
     margin-top: 18px;
   }
 }
+
+/* Profile tidy-up: one hero without a repeated role card, and the photo as a compact row
+   above the details instead of a tall column beside them. */
+.account-premium-hero {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 22px 24px;
+}
+.account-premium .account-profile-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.account-premium .account-avatar-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  padding: 14px 16px;
+  text-align: left;
+}
+.account-premium .account-avatar-large {
+  width: 76px;
+  margin: 0;
+  border-radius: 50%;
+  font-size: 2rem;
+}
+.account-premium .account-avatar-card > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.account-premium .account-avatar-card .photo-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.account-premium .account-avatar-card .photo-upload > label {
+  width: 100%;
+  font-weight: 750;
+}
+.account-premium .account-avatar-card .photo-upload > p {
+  width: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+@media (max-width: 520px) {
+  .account-premium .account-avatar-card {
+    grid-template-columns: 60px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .account-premium .account-avatar-large {
+    width: 60px;
+    font-size: 1.6rem;
+  }
+}
+.account-premium .account-premium-phone-card .account-phone-form {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.account-premium .account-premium-phone-card .account-phone-form label {
+  font-weight: 750;
+}
+.account-premium .account-premium-phone-card .account-phone-form .account-field {
+  margin-top: 0;
+}
+
+/* Profile hero: same blue gradient and bubbles as the storefront banner, so the
+   account area feels like part of the shop. Text turns white; badges stay solid pills. */
+.account-premium-hero {
+  --hero-bubble: #ffffff24;
+  --hero-bubble-soft: #ffffff14;
+  border-color: #0b4f8a;
+  background:
+    radial-gradient(circle at 88% 18%, var(--hero-bubble) 0 64px, transparent 65px),
+    radial-gradient(circle at 97% 92%, var(--hero-bubble-soft) 0 92px, transparent 93px),
+    radial-gradient(circle at 72% 86%, var(--hero-bubble) 0 18px, transparent 19px),
+    radial-gradient(circle at 62% 16%, var(--hero-bubble-soft) 0 10px, transparent 11px),
+    radial-gradient(circle at 78% 52%, var(--hero-bubble-soft) 0 34px, transparent 35px),
+    linear-gradient(120deg, #0b4f8a 0%, #1677c4 55%, #2a9be0 100%);
+  box-shadow: 0 16px 36px #0b4f8a2e;
+}
+:root[data-theme='dark'] .account-premium-hero {
+  --hero-bubble: #8fd3ff1f;
+  --hero-bubble-soft: #8fd3ff12;
+  border-color: #1f4f7a;
+  background:
+    radial-gradient(circle at 88% 18%, var(--hero-bubble) 0 64px, transparent 65px),
+    radial-gradient(circle at 97% 92%, var(--hero-bubble-soft) 0 92px, transparent 93px),
+    radial-gradient(circle at 72% 86%, var(--hero-bubble) 0 18px, transparent 19px),
+    radial-gradient(circle at 62% 16%, var(--hero-bubble-soft) 0 10px, transparent 11px),
+    radial-gradient(circle at 78% 52%, var(--hero-bubble-soft) 0 34px, transparent 35px),
+    linear-gradient(120deg, #0a2540 0%, #0f3f6c 55%, #12528a 100%);
+}
+.account-premium-hero::after {
+  right: auto;
+  left: -40px;
+  top: auto;
+  bottom: -120px;
+  width: 240px;
+  height: 240px;
+  background: radial-gradient(circle at center, #ffffff26, transparent 70%);
+}
+.account-premium-hero::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: radial-gradient(circle, #ffffff1f 1.4px, transparent 1.7px) 0 0 / 18px 18px;
+  -webkit-mask-image: linear-gradient(100deg, transparent 40%, #000 100%);
+  mask-image: linear-gradient(100deg, transparent 40%, #000 100%);
+  pointer-events: none;
+}
+.account-premium-hero .account-page-avatar {
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 6px #ffffff2e,
+    0 14px 30px #031f3a4d;
+}
+.account-premium-hero .account-premium-greeting h2 {
+  color: #ffffff;
+  font-size: clamp(1.2rem, 1.9vw, 1.6rem);
+}
+.account-premium-hero .account-premium-greeting > p {
+  color: #dbeafe;
+}
+.account-premium-hero .account-premium-role {
+  background: #ffffff;
+  color: #0b4f8a;
+}
+.account-premium-hero .account-premium-badge {
+  background: #ffffff;
+  box-shadow: 0 4px 12px #031f3a1f;
+}
+.account-premium-hero .account-premium-badge.is-verified {
+  color: #0b4f8a;
+}
+:root[data-theme='dark'] .account-premium-hero .account-premium-badge,
+:root[data-theme='dark'] .account-premium-hero .account-premium-role {
+  background: #0b1d33;
+}
+:root[data-theme='dark'] .account-premium-hero .account-premium-role,
+:root[data-theme='dark'] .account-premium-hero .account-premium-badge.is-verified {
+  color: #8fd3ff;
+}
+
+/* Profile banner bubbles drift slowly on their own layer (transform only). */
+.account-premium-hero {
+  isolation: isolate;
+  background: linear-gradient(120deg, #0b4f8a 0%, #1677c4 55%, #2a9be0 100%);
+}
+:root[data-theme='dark'] .account-premium-hero {
+  background: linear-gradient(120deg, #0a2540 0%, #0f3f6c 55%, #12528a 100%);
+}
+.account-premium-hero::before,
+.account-premium-hero::after {
+  inset: -10%;
+  left: -10%;
+  right: -10%;
+  top: -10%;
+  bottom: -10%;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+  will-change: transform;
+}
+.account-premium-hero::before {
+  background:
+    radial-gradient(circle at 86% 20%, var(--hero-bubble) 0 64px, transparent 65px),
+    radial-gradient(circle at 94% 88%, var(--hero-bubble-soft) 0 92px, transparent 93px),
+    radial-gradient(circle at 76% 52%, var(--hero-bubble-soft) 0 34px, transparent 35px),
+    radial-gradient(circle at 4% 100%, #ffffff1f, transparent 26%);
+  animation: account-bubbles-drift-a 15s ease-in-out infinite alternate;
+}
+.account-premium-hero::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 70% 82%, var(--hero-bubble) 0 18px, transparent 19px),
+    radial-gradient(circle at 62% 20%, var(--hero-bubble-soft) 0 10px, transparent 11px),
+    radial-gradient(circle at 54% 70%, var(--hero-bubble) 0 6px, transparent 7px),
+    radial-gradient(circle at 80% 30%, var(--hero-bubble) 0 8px, transparent 9px);
+  animation: account-bubbles-drift-b 10s ease-in-out infinite alternate;
+}
+@keyframes account-bubbles-drift-a {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-16px, 12px, 0);
+  }
+}
+@keyframes account-bubbles-drift-b {
+  from {
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    transform: translate3d(14px, -12px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-premium-hero::before,
+  .account-premium-hero::after {
+    animation: none;
+  }
+}

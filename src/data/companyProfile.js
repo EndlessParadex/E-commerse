@@ -1,6 +1,6 @@
 export const demoCompanyProfile = Object.freeze({
   shortName: 'BAM',
-  legalName: 'CV. Belitung Arta Mandiri',
+  legalName: 'CV. Belitung Artha Mandiri',
   description: 'Katalog produk dari berbagai pemasok, dengan pilihan ukuran dan harga yang jelas.',
   address: '',
   email: '',
@@ -8,12 +8,16 @@ export const demoCompanyProfile = Object.freeze({
   logo: '',
   showSoldCount: false,
   showExactStock: true,
+  stockMode: 'count',
   bankName: '',
   bankAccount: '',
   bankHolder: '',
   bankInstructions: '',
   deliveryDrivers: '',
+  openingHours: '',
+  deliveryArea: '',
   codEnabled: true,
+  newHome: false,
 });
 export const emptyCompanyProfile = Object.freeze({
   shortName: 'Toko Anda',
@@ -25,12 +29,16 @@ export const emptyCompanyProfile = Object.freeze({
   logo: '',
   showSoldCount: false,
   showExactStock: true,
+  stockMode: 'count',
   bankName: '',
   bankAccount: '',
   bankHolder: '',
   bankInstructions: '',
   deliveryDrivers: '',
+  openingHours: '',
+  deliveryArea: '',
   codEnabled: true,
+  newHome: false,
 });
 export const companyFields = [
   'shortName',
@@ -45,6 +53,8 @@ export const companyFields = [
   'bankHolder',
   'bankInstructions',
   'deliveryDrivers',
+  'openingHours',
+  'deliveryArea',
 ];
 // Each line of the company setting is one driver offered when recording a shipment.
 export const driverNames = (profile) => [
@@ -70,9 +80,14 @@ export function companyProfileErrors(value) {
     bankHolder: [0, 100],
     bankInstructions: [0, 500],
     deliveryDrivers: [0, 500],
+    openingHours: [0, 100],
+    deliveryArea: [0, 150],
   };
   for (const field of companyFields) {
-    const optional = field.startsWith('bank') || field === 'deliveryDrivers';
+    // Fields added later are optional, so older saved settings stay valid.
+    const optional =
+      field.startsWith('bank') ||
+      ['deliveryDrivers', 'openingHours', 'deliveryArea'].includes(field);
     const entry = value?.[field] ?? (optional ? '' : undefined);
     const [min, max] = limits[field];
     if (typeof entry !== 'string' || entry.trim().length < min || entry.length > max)
@@ -88,7 +103,7 @@ export function companyProfileErrors(value) {
     !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value.logo)
   )
     errors.logo = 'Logo harus JPG, PNG, atau WebP, maksimal 1 MB.';
-  for (const field of ['showSoldCount', 'showExactStock', 'codEnabled'])
+  for (const field of ['showSoldCount', 'showExactStock', 'codEnabled', 'newHome'])
     if (value?.[field] !== undefined && typeof value[field] !== 'boolean')
       errors[field] = 'Pilih pengaturan yang valid.';
   const bankFields = ['bankName', 'bankAccount', 'bankHolder'];
@@ -110,6 +125,10 @@ export function normalizedCompanyProfile(value) {
     ...Object.fromEntries(companyFields.map((field) => [field, (value[field] ?? '').trim()])),
     showSoldCount: value.showSoldCount === true,
     showExactStock: value.showExactStock !== false,
+    // 'status': stock is not counted; each size is only available or empty.
+    stockMode: value.stockMode === 'status' ? 'status' : 'count',
     codEnabled: value.codEnabled !== false,
+    // Beranda daftar belanja + tamu (switch in Pengaturan perusahaan; off = the classic home).
+    newHome: value.newHome === true,
   };
 }

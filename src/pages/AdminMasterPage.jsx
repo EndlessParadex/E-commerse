@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { DeliveryContext } from '../state/useDelivery';
+import { isCatalogStaff } from '../state/catalogStaff';
 import { suppliers } from '../data/suppliers';
 import { categories } from '../data/catalog';
 import { brands } from '../data/catalogMasters';
@@ -152,6 +154,8 @@ function MasterForm({ type, initial, onClose, onSaved }) {
                   onChange={(src) => update('logo', src)}
                   onBusyChange={setUploading}
                   disabled={saving}
+                  keepTransparency
+                  crop={{ fit: 'contain' }}
                 />
                 {errors.logo && (
                   <small className="admin-error" role="alert">
@@ -304,7 +308,9 @@ function MasterForm({ type, initial, onClose, onSaved }) {
   );
 }
 
-export default function AdminMasterPage({ type }) {
+export default function AdminMasterPage({ type, onShowProducts }) {
+  // Catalog staff add and edit; only an Admin deletes (the server refuses it too).
+  const staff = isCatalogStaff(useContext(DeliveryContext)?.user);
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
@@ -369,15 +375,9 @@ export default function AdminMasterPage({ type }) {
       <section className="admin-panel">
         <div className="admin-panel-heading">
           <AdminSectionIcon name={type} />
+          {/* The page header above already describes this page. */}
           <div>
             <h2>Daftar {labels[type]}</h2>
-            <p>
-              {type === 'suppliers'
-                ? 'Kelola PT yang memasok produk toko.'
-                : type === 'brands'
-                  ? 'Kelola merek dan PT pemasok yang terhubung.'
-                  : 'Kelola kategori dan subkategori untuk katalog toko.'}
-            </p>
           </div>
           <button
             type="button"
@@ -404,7 +404,9 @@ export default function AdminMasterPage({ type }) {
         <p className="admin-results" role="status">
           Menampilkan {filtered.length} dari {entries.length} {labels[type]}
         </p>
-        <div className="admin-master-list">
+        {/* PT pemasok, Merek, and Kategori share one tile: a large visual, the name and counts, then
+            Edit/Hapus. */}
+        <div className="admin-master-list is-tiles">
           {filtered.map((entry) => {
             const items = products.filter((product) =>
               type === 'suppliers'
@@ -413,54 +415,82 @@ export default function AdminMasterPage({ type }) {
                   ? product.brandId === entry.id
                   : product.categoryId === entry.id,
             );
+            const blocked = masterDeleteReason(type, entry.id);
+            const groups = new Set(items.map((product) => product.groupId)).size;
+            const brandNames =
+              type === 'suppliers'
+                ? brands
+                    .filter((brand) => brand.supplierIds.includes(entry.id))
+                    .map((brand) => brand.name)
+                : [];
             return (
-              <article
-                className="admin-master-card"
-                key={entry.id}
-                style={type === 'suppliers' ? supplierColorStyle(entry.color) : undefined}
-              >
-                <div className="admin-master-card-heading">
-                  <span
-                    className="admin-supplier-avatar"
-                    style={type === 'suppliers' ? avatarColorStyle(entry.color) : undefined}
-                    aria-hidden="true"
-                  >
-                    {type === 'brands' && entry.logo ? (
-                      <img className="admin-brand-avatar" src={entry.logo} alt="" />
-                    ) : type === 'suppliers' ? (
-                      entry.initials
-                    ) : type === 'categories' ? (
-                      entry.icon
-                    ) : (
-                      entry.name.slice(0, 2).toUpperCase()
-                    )}
-                  </span>
-                  <div>
-                    <h3>{entry.name}</h3>
-                    <p>
-                      {new Set(items.map((product) => product.groupId)).size} produk utama ·{' '}
-                      {items.length} SKU
-                    </p>
-                  </div>
+              <article className={'admin-master-tile is-' + type} key={entry.id}>
+                <div
+                  className="admin-master-tile-visual"
+                  style={type === 'suppliers' ? supplierColorStyle(entry.color) : undefined}
+                  aria-hidden="true"
+                >
+                  {entry.logo ? (
+                    <img className="admin-brand-avatar" src={entry.logo} alt="" loading="lazy" />
+                  ) : (
+                    <span
+                      className="admin-master-tile-mark"
+                      style={type === 'suppliers' ? avatarColorStyle(entry.color) : undefined}
+                    >
+                      {type === 'suppliers'
+                        ? entry.initials
+                        : type === 'categories'
+                          ? entry.icon
+                          : entry.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
                 </div>
-                {type === 'brands' && (
-                  <p className="admin-master-detail">
-                    {entry.supplierIds
-                      .map((id) => suppliers.find((supplier) => supplier.id === id)?.name)
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
-                {type === 'categories' && (
-                  <div className="admin-preview-sizes">
-                    {entry.children.map((child) => (
-                      <span className="admin-size" key={child.id}>
-                        {child.name}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="admin-master-actions">
+                <div className="admin-master-tile-body">
+                  <h3>{entry.name}</h3>
+                  {groups && type !== 'categories' && onShowProducts ? (
+                    <p>
+                      <button
+                        type="button"
+                        className="admin-master-tile-link"
+                        onClick={() =>
+                          onShowProducts(
+                            type === 'suppliers' ? { supplierId: entry.id } : { brandId: entry.id },
+                          )
+                        }
+                        aria-label={`Lihat ${groups} produk ${entry.name}`}
+                      >
+                        {groups} produk · {items.length} SKU <span aria-hidden="true">→</span>
+                      </button>
+                    </p>
+                  ) : (
+                    <p>
+                      {groups} produk · {items.length} SKU
+                    </p>
+                  )}
+                  {type === 'brands' && (
+                    <p className="admin-master-tile-detail">
+                      {entry.supplierIds
+                        .map((id) => suppliers.find((supplier) => supplier.id === id)?.name)
+                        .filter(Boolean)
+                        .join(' · ') || 'Belum ada PT pemasok'}
+                    </p>
+                  )}
+                  {type === 'suppliers' && (
+                    <p className="admin-master-tile-detail">
+                      {brandNames.length
+                        ? `${brandNames.length} merek: ${brandNames.join(', ')}`
+                        : 'Belum ada merek'}
+                    </p>
+                  )}
+                  {type === 'categories' && entry.children.length > 0 && (
+                    <ul className="admin-master-tile-tags" aria-label="Subkategori">
+                      {entry.children.map((child) => (
+                        <li key={child.id}>{child.name}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="admin-master-tile-actions">
                   <button
                     type="button"
                     className="admin-secondary"
@@ -468,26 +498,23 @@ export default function AdminMasterPage({ type }) {
                     onClick={() => open(entry)}
                     aria-label={`Edit ${entry.name}`}
                   >
-                    Edit {labels[type]}
+                    Edit
                   </button>
-                  <button
-                    type="button"
-                    className="admin-danger"
-                    disabled={Boolean(deleting) || Boolean(masterDeleteReason(type, entry.id))}
-                    onClick={() => remove(entry)}
-                    aria-describedby={
-                      masterDeleteReason(type, entry.id) ? `delete-reason-${entry.id}` : undefined
-                    }
-                    aria-label={`Hapus ${labels[type]} ${entry.name}`}
-                  >
-                    {deleting === entry.id ? 'Menghapus…' : `Hapus ${labels[type]}`}
-                  </button>
+                  {/* Only entries that can actually be deleted offer Hapus; a greyed-out button on
+                      every tile in use was noise. */}
+                  {!blocked && !staff && (
+                    <button
+                      type="button"
+                      className="admin-danger"
+                      disabled={Boolean(deleting)}
+                      onClick={() => remove(entry)}
+                      aria-label={`Hapus ${labels[type]} ${entry.name}`}
+                    >
+                      {deleting === entry.id ? 'Menghapus…' : 'Hapus'}
+                    </button>
+                  )}
                 </div>
-                {masterDeleteReason(type, entry.id) && (
-                  <p className="admin-form-hint" id={`delete-reason-${entry.id}`}>
-                    Belum dapat dihapus: {masterDeleteReason(type, entry.id)}
-                  </p>
-                )}
+                {blocked && !items.length && <p className="admin-master-tile-note">{blocked}</p>}
               </article>
             );
           })}

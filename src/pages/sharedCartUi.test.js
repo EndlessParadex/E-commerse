@@ -205,7 +205,12 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
       'full price and stock explanation remains available',
     );
     assert.match(container.querySelector('.shared-cart-heading h2').textContent, /Toko Bersama/);
-    await fill('#shared-cart-payment', 'transfer-bca');
+    assert.equal(
+      container.querySelector('#shared-cart-payment-cod').checked,
+      true,
+      'COD is the preselected payment card',
+    );
+    await click(container.querySelector('#shared-cart-payment-transfer-bca'));
     await wait(
       () => api.sharedCarts.read(actors.buyer, first.id, fixtureDate).paymentId === 'transfer-bca',
     );
@@ -214,8 +219,8 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
       'buyer',
     );
     await navigate('/produk/snack-pedas-23g');
-    await wait(() => container.querySelector('.detail-add:not(:disabled)'));
-    await click(container.querySelector('.detail-add'));
+    await wait(() => container.querySelector('.detail-buy:not(:disabled)'));
+    await click(container.querySelector('.detail-buy'));
     await wait(() => container.textContent.includes('Berhasil ditambahkan'));
     await navigate('/keranjang');
     await wait(() => container.querySelector('.shared-item'));
@@ -277,10 +282,34 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
     const summary = container.querySelector('.shared-cart-summary');
     assert.ok(summary.querySelector('.shared-cart-actions'));
     assert.ok(
-      [...summary.children].indexOf(summary.querySelector('.shared-cart-actions')) <
-        [...summary.children].indexOf(summary.querySelector('.shared-cart-payment')),
-      'request review follows subtotal, before payment settings',
+      [...summary.children].indexOf(summary.querySelector('.shared-cart-payment')) <
+        [...summary.children].indexOf(summary.querySelector('.shared-cart-actions')),
+      'payment is chosen before the cart is sent to Admin',
     );
+    assert.ok(
+      container.querySelector('.shared-field-bar'),
+      'phone bottom bar shows the save state and total',
+    );
+    assert.equal(
+      container.querySelector('a.shared-browse').getAttribute('href'),
+      '#/order-cepat',
+      'adding goods leads to Order Cepat',
+    );
+    const reviewsBefore = api.db
+      .prepare("SELECT COUNT(*) AS n FROM cart_events WHERE action='request_review'")
+      .get().n;
+    await click(button('Ajukan keranjang ke Admin →'));
+    const confirm = container.querySelector('.shared-review-confirm');
+    assert.ok(confirm, 'submitting asks for one last check first');
+    assert.match(confirm.textContent, /Pembayaran\s*Transfer BCA/);
+    assert.match(confirm.textContent, /Total sementara\s*Rp/);
+    assert.equal(
+      api.db.prepare("SELECT COUNT(*) AS n FROM cart_events WHERE action='request_review'").get().n,
+      reviewsBefore,
+      'opening the check sends nothing',
+    );
+    await click(button('Periksa lagi'));
+    assert.equal(container.querySelector('.shared-review-confirm'), null);
     await fill('.shared-quantity input', '4');
     await submit('.shared-quantity');
     await wait(
@@ -297,8 +326,8 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
       'Sales hanya dapat memilih toko yang ditugaskan pada server',
     );
     await click(container.querySelector('.bam-store-modal .bam-store-selector-close'));
-    assert.equal(container.querySelector('#shared-cart-payment').value, 'transfer-bca');
-    await fill('#shared-cart-payment', 'transfer-mandiri');
+    assert.equal(container.querySelector('#shared-cart-payment-transfer-bca').checked, true);
+    await click(container.querySelector('#shared-cart-payment-transfer-mandiri'));
     await wait(
       () =>
         api.sharedCarts.read(actors.sales, first.id, fixtureDate).paymentId === 'transfer-mandiri',
@@ -417,7 +446,7 @@ test('shared cart website handles buyer/Sales edits and Admin editing, conflicts
     assert.ok(button('Kosongkan keranjang'));
     assert.ok(container.querySelector('.shared-admin-add'));
     assert.ok(container.querySelector('#shared-admin-category'));
-    assert.equal(container.querySelector('#shared-cart-payment'), null);
+    assert.equal(container.querySelector('[name="shared-cart-payment"]'), null);
     assert.match(
       container.querySelector('.shared-admin-payment-card').textContent,
       /Admin hanya memeriksa pilihan pembayaran/,

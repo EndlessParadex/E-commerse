@@ -121,3 +121,71 @@
     scroll-behavior: auto;
   }
 }
+
+/* Phones. iOS zooms the whole page into any field whose text is under 16px, which on Order
+   Cepat happens on every quantity tap; and touch targets need 44px (WCAG 2.5.5). */
+@media (max-width: 800px) {
+  .page-main
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
+          [type='file']
+        ),
+      select,
+      textarea
+    ) {
+    font-size: 16px;
+  }
+  .page-main
+    :is(
+      .orders-filter-primary button,
+      .orders-more-filters-toggle,
+      .sales-board-filters button,
+      .sales-board-pagination button,
+      .sales-board-register,
+      .shared-pagination button,
+      .shared-switch-store,
+      .shared-store-header-refresh,
+      .auth-add-email,
+      .cart-cancel,
+      .bam-button-danger,
+      .admin-ops-action,
+      .admin-photo-missing,
+      .admin-pager-step,
+      .admin-pager-number,
+      .admin-scope-tabs button,
+      .admin-view-switch button,
+      .notification-filters button,
+      .add-product-button
+    ) {
+    /* A floor only: it can make a control taller, never smaller, so it is safe to win over the
+       older per-page heights (36–43px) written before this rule existed. */
+    min-height: var(--bam-ui-control-min-height) !important;
+  }
+  .page-main .nh-promo-nav button {
+    width: var(--bam-ui-control-min-height);
+    height: var(--bam-ui-control-min-height);
+  }
+}
+
+/* One page title size on the store. Before this, page titles ranged from 28px to 39px
+   (Keranjang 32, Pesanan 34.4, Akun 36, Katalog 38.9…). Kept apart: the guest home hero,
+   the product name on a product page and the sign-in card title, which have their own role.
+   The ids in :not() also lift this rule above the older per-page sizes without !important. */
+.page-main--store h1:not(#nh-hero-title, #product-detail-title, #auth-title) {
+  font-size: var(--bam-ui-title-size);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+:root {
+  --bam-ui-title-size: clamp(1.625rem, 1.1rem + 1.4vw, 2rem);
+}
+
+/* One look for the main action button, on the store and in admin. There were eight: heights
+   44–46px, corners 9–12px, weights 400–800 and sizes 12.8–16px for the same job. */
+:is(.page-main :is(.shop-primary, .nh-button--primary, .admin-primary), .guest-gate-button) {
+  box-sizing: border-box;
+  min-height: 46px !important;
+  border-radius: var(--bam-ui-radius-control) !important;
+  font-size: 0.9375rem !important;
+  font-weight: 700 !important;
+}

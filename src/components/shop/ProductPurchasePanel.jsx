@@ -4,6 +4,7 @@ import { productGallery } from '../../data/productGallery';
 import { purchasePackagingLabel } from '../../data/packagingPresentation';
 import { rupiah } from './shopPresentation';
 import { purchaseStockLabel } from '../../data/productStockPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function ProductPurchasePanel({
   product,
@@ -20,6 +21,8 @@ export default function ProductPurchasePanel({
   sharedCart,
   cartMode,
   onCartMode,
+  onShare,
+  shareMessage,
 }) {
   const panel = useRef(null);
   useLayoutEffect(() => {
@@ -75,13 +78,36 @@ export default function ProductPurchasePanel({
           </div>
         </div>
       )}
-      <h2 id="detail-purchase-title">
-        {sharedCart?.enabled
-          ? 'Atur keranjang toko'
-          : sharedCart?.canChooseCart
-            ? 'Atur keranjang pribadi'
-            : 'Atur pembelian'}
-      </h2>
+      <div className="detail-purchase-head">
+        <h2 id="detail-purchase-title">
+          {sharedCart?.enabled
+            ? 'Atur keranjang toko'
+            : sharedCart?.canChooseCart
+              ? 'Atur keranjang pribadi'
+              : 'Atur pembelian'}
+        </h2>
+        {onShare && (
+          <button
+            type="button"
+            className="detail-share-icon"
+            aria-label="Bagikan produk"
+            title="Bagikan produk"
+            onClick={onShare}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="18" cy="5" r="2.6" />
+              <circle cx="6" cy="12" r="2.6" />
+              <circle cx="18" cy="19" r="2.6" />
+              <path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {shareMessage && (
+        <p className="detail-share-message" role="status">
+          {shareMessage}
+        </p>
+      )}
       {sharedCart?.canChooseCart && !sharedCart.enabled && (
         <p className="detail-personal-context">
           Produk ditambahkan ke keranjang pribadi dan tidak masuk ke keranjang bersama toko.
@@ -105,7 +131,7 @@ export default function ProductPurchasePanel({
         <div>
           <strong>{productName}</strong>
           <span>
-            {product.sizeLabel} · {purchasePackagingLabel(product)}
+            {displaySize(product.sizeLabel)} · {purchasePackagingLabel(product)}
           </span>
         </div>
       </div>
@@ -142,7 +168,8 @@ export default function ProductPurchasePanel({
             role="status"
             aria-live="polite"
           >
-            <span>Sisa stok</span>
+            {/* Without a count (stock not shown or not counted) there is nothing "left". */}
+            <span>{stock.available === null ? 'Ketersediaan' : 'Sisa stok'}</span>
             <strong className="detail-stock-remaining">{purchaseStockLabel(product, stock)}</strong>
           </div>
         )}
@@ -181,22 +208,14 @@ export default function ProductPurchasePanel({
         {product.oldPrice > product.price && <del>{rupiah(product.oldPrice * quantity)}</del>}
         <strong>{rupiah(product.price * quantity)}</strong>
       </div>
+      {/* One action: add and stay. The cart popup, and the link below, lead to the cart. */}
       <div className="detail-actions">
-        <button
-          type="button"
-          className="detail-add"
-          disabled={!remaining}
-          onClick={() => onAdd(false)}
-        >
-          {added ? '✓ Berhasil ditambahkan' : 'Tambah ke keranjang'}
-        </button>
-        <button
-          type="button"
-          className="detail-buy"
-          disabled={!remaining}
-          onClick={() => onAdd(true)}
-        >
-          {sharedCart?.enabled ? 'Tambah dan buka keranjang' : 'Beli sekarang'}
+        <button type="button" className="detail-buy" disabled={!remaining} onClick={onAdd}>
+          {added
+            ? '✓ Berhasil ditambahkan'
+            : sharedCart?.enabled
+              ? 'Tambah ke keranjang toko'
+              : 'Tambah ke keranjang'}
         </button>
       </div>
       <p
@@ -204,7 +223,12 @@ export default function ProductPurchasePanel({
         role="status"
         aria-live="polite"
       >
-        {error || (added ? 'Produk sudah masuk ke keranjang.' : '')}
+        {error ||
+          (added && (
+            <>
+              Produk sudah masuk ke keranjang. <a href="#/keranjang">Lihat keranjang →</a>
+            </>
+          ))}
       </p>
     </section>
   );

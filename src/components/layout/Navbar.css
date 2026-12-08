@@ -428,7 +428,7 @@
 .search-suggestion {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 16px;
   width: 100%;
   border: 0;
   background: transparent;
@@ -439,13 +439,64 @@
   font-size: 1rem;
 }
 
-.search-suggestion:hover {
+.search-suggestion:hover,
+.search-suggestion.is-active {
   background: var(--color-surface-soft);
 }
 
-.suggestion-search-icon {
-  color: var(--color-text-muted);
+/* Product photo in each suggestion, so buyers recognise the pack before opening it. */
+.suggestion-thumb {
   flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-soft);
+}
+.suggestion-thumb .bam-product-media--thumbnail {
+  padding: 3px;
+}
+.suggestion-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.suggestion-thumb .bam-product-fallback {
+  font-size: 1.25rem;
+}
+
+/* Last row of a typed search: every result on the search page, with the count. */
+.search-see-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 4px 0 0;
+  padding: 12px 27px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-link);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.search-see-all:hover {
+  background: var(--color-surface-soft);
+}
+.search-see-all:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.search-see-all-count {
+  flex: 0 0 auto;
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  text-align: center;
 }
 
 .suggestion-product {
@@ -465,13 +516,23 @@
 
 .suggestion-product small {
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 
 .search-no-result {
   padding: 24px 27px;
   color: var(--color-text-muted);
   font-size: 0.875rem;
+}
+
+/* Label above the list when an empty search box shows the buyer's earlier orders. */
+.search-suggestion-heading {
+  margin: 14px 20px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
 }
 
 .search-tip {
@@ -1209,6 +1270,13 @@
     gap: 12px;
     padding: 10px 16px;
   }
+  .suggestion-thumb {
+    width: 40px;
+    height: 40px;
+  }
+  .search-see-all {
+    padding: 12px 16px;
+  }
   .search-suggestion,
   .suggestion-product > span {
     font-size: 0.875rem;
@@ -1444,7 +1512,7 @@
 }
 .navbar-search:focus-within {
   border-color: var(--color-link-bright);
-  box-shadow: 0 0 0 3px rgba(44, 126, 232, 0.11);
+  box-shadow: 0 0 0 2px var(--color-link-bright);
 }
 .navbar-actions {
   gap: 10px;
@@ -1480,7 +1548,8 @@
   color: var(--color-link-bright);
   background: var(--color-surface-soft);
 }
-.store-navigation :is(.navbar-catalog-link, .navbar-logo, .navbar-search input):focus-visible {
+/* The search input has no ring of its own: the rounded box shows focus via :focus-within. */
+.store-navigation :is(.navbar-catalog-link, .navbar-logo):focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -1931,9 +2000,6 @@
   .store-navigation.is-b2b-context .shop-actions [data-kind='account'] {
     display: flex;
   }
-  .store-navigation.is-b2b-context .account-trigger-name {
-    display: none;
-  }
   .store-navigation.is-b2b-context .b2b-header-cart {
     gap: 7px;
   }
@@ -1986,5 +2052,88 @@
   .store-navigation .mobile-bottom-navigation .navigation-icon {
     width: 21px;
     height: 21px;
+  }
+}
+
+@media (max-width: 600px) {
+  .navbar-logo {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Session check placeholders: same size as what replaces them, so nothing jumps. */
+.auth-skeleton {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+        90deg,
+        transparent 0,
+        color-mix(in srgb, var(--color-surface) 75%, transparent) 50%,
+        transparent 100%
+      )
+      0 0 / 200% 100%,
+    var(--color-surface-muted);
+  animation: auth-skeleton-shimmer 1.3s linear infinite;
+}
+.auth-skeleton--avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.auth-skeleton--name {
+  width: 64px;
+  height: 14px;
+}
+.auth-skeleton--text {
+  width: 96px;
+  height: 14px;
+}
+.auth-skeleton--nav {
+  width: 112px;
+  height: 36px;
+  border-radius: 12px;
+}
+.auth-skeleton--icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+}
+.auth-skeleton--label {
+  width: 46px;
+  height: 9px;
+}
+.mobile-nav-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+}
+.shop-hover-target.is-loading .shop-action {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.shop-hover-target.is-loading .account-trigger {
+  pointer-events: none;
+}
+@keyframes auth-skeleton-shimmer {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -100% 0,
+      0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-skeleton {
+    animation: none;
   }
 }

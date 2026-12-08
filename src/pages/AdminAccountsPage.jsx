@@ -7,13 +7,27 @@ import ConfirmDialog from '../components/shop/ConfirmDialog';
 import './AdminAccountsPage.css';
 import { customerRoles } from '../data/customerRoles';
 import ContactStatus from '../components/account/ContactStatus';
+import { normalizeWhatsApp } from '../state/whatsappModel.js';
 
 const roles = { owner: 'Pemilik toko', admin: 'Admin', user: 'Pembeli' };
+// Admin staff access for a buyer account: one part of Admin, or none.
+const STAFF_ACCESS_OPTIONS = {
+  '': 'Tidak ada',
+  catalog: 'Staf katalog (produk, PT pemasok, merek, kategori)',
+  receivables: 'Staf piutang (Piutang)',
+};
+const STAFF_SUMMARY = {
+  catalog: { label: 'Staf katalog', note: 'Produk, PT pemasok, merek, kategori' },
+  receivables: { label: 'Staf piutang', note: 'Hanya Piutang: lihat dan catat pembayaran' },
+};
+const staffOf = (account) =>
+  STAFF_SUMMARY[account.staffAccess || (account.catalogStaff ? 'catalog' : '')];
 const actions = {
   disable: 'Nonaktifkan akun',
   reactivate: 'Aktifkan kembali',
   delete: 'Hapus akun',
-  'customer-access': 'Atur akses daftar pembeli',
+  'customer-access': 'Atur akses tim',
+  'reset-password': 'Buat kata sandi sementara',
 };
 export default function AdminAccountsPage() {
   const { user } = useDelivery(),
@@ -28,11 +42,14 @@ export default function AdminAccountsPage() {
     [loading, setLoading] = useState(true),
     [loadError, setLoadError] = useState(''),
     [notice, setNotice] = useState(''),
+    [issued, setIssued] = useState(null),
+    [copied, setCopied] = useState(false),
     [target, setTarget] = useState(null),
     [reason, setReason] = useState(''),
     [currentPassword, setCurrentPassword] = useState(''),
     [confirmEmail, setConfirmEmail] = useState(''),
     [customerRole, setCustomerRole] = useState(''),
+    [staffAccess, setStaffAccess] = useState(''),
     [actionError, setActionError] = useState(''),
     [busy, setBusy] = useState(false);
   const pending = useRef(false),
@@ -86,10 +103,9 @@ export default function AdminAccountsPage() {
   };
   const open = (account, action) => {
     setTarget({ account, action });
-    setReason(
-      action === 'customer-access' ? 'Mengatur akses tim untuk melihat daftar pembeli.' : '',
-    );
+    setReason(action === 'customer-access' ? 'Mengatur akses tim.' : '');
     setCustomerRole(account.customerRole || '');
+    setStaffAccess(account.staffAccess || (account.catalogStaff ? 'catalog' : ''));
     setConfirmEmail('');
     setCurrentPassword('');
     setActionError('');
@@ -113,9 +129,15 @@ export default function AdminAccountsPage() {
     }
     if (
       target.action === 'delete' &&
-      confirmEmail.trim().toLowerCase() !== target.account.email.toLowerCase()
+      (target.account.email
+        ? confirmEmail.trim().toLowerCase() !== target.account.email.toLowerCase()
+        : normalizeWhatsApp(confirmEmail) !== target.account.phone)
     ) {
-      setActionError('Ketik alamat email akun yang akan dihapus untuk mengonfirmasi.');
+      setActionError(
+        target.account.email
+          ? 'Ketik alamat email akun yang akan dihapus untuk mengonfirmasi.'
+          : 'Ketik nomor HP akun yang akan dihapus untuk mengonfirmasi.',
+      );
       return;
     }
     pending.current = true;
@@ -129,12 +151,20 @@ export default function AdminAccountsPage() {
           reason: reason.trim(),
           currentPassword,
           confirmEmail,
-          ...(target.action === 'customer-access' ? { customerRole } : {}),
+          ...(target.action === 'customer-access'
+            ? { customerRole, ...(target.account.role === 'user' ? { staffAccess } : {}) }
+            : {}),
         },
       );
       if (!active.current) return;
       setTarget(null);
       setNotice(result.message);
+      setCopied(false);
+      setIssued(
+        result.temporaryPassword
+          ? { name: target.account.name, password: result.temporaryPassword }
+          : null,
+      );
       reload();
     } catch (error) {
       if (active.current)
@@ -174,16 +204,16 @@ export default function AdminAccountsPage() {
       <div className="accounts-content">
         <p className="accounts-explanation">
           <strong>Aktif</strong> berarti akun bisa masuk setelah disetujui. Pendaftaran baru
-          diperiksa Admin atau Pemilik pada menu Persetujuan akun. Pembeli perlu mengonfirmasi email
-          sebelum memesan. Pengelolaan akun hanya oleh Pemilik. Status kontak terkonfirmasi
-          membuktikan penerimaan tautan atau kode pada waktu konfirmasi, bukan jaminan kontak akan
-          selalu aktif.
+          diperiksa Admin atau Pemilik pada menu Persetujuan akun. Pembeli perlu mengonfirmasi nomor
+          WhatsApp atau email sebelum memesan. Pengelolaan akun hanya oleh Pemilik. Status kontak
+          terkonfirmasi membuktikan penerimaan tautan atau kode pada waktu konfirmasi, bukan jaminan
+          kontak akan selalu aktif.
         </p>
         <div className="accounts-team-help">
           <details>
             <summary>Cara menambahkan Ketua, Wakil, atau staf</summary>
             <ol>
-              <li>Minta rekan mendaftar dan mengonfirmasi emailnya.</li>
+              <li>Minta rekan mendaftar dan mengonfirmasi nomor WhatsApp atau emailnya.</li>
               <li>
                 Cari namanya di bawah, lalu pilih <strong>Atur akses</strong>.
               </li>
@@ -222,6 +252,7 @@ export default function AdminAccountsPage() {
               <option value="owner">Pemilik toko</option>
               <option value="admin">Admin</option>
               <option value="user">Pembeli</option>
+              <option value="catalog">Staf katalog</option>
               {Object.entries(customerRoles)
                 .filter(([value]) => value)
                 .map(([value, label]) => (
@@ -277,6 +308,36 @@ export default function AdminAccountsPage() {
             {notice}
           </p>
         )}
+        {issued && (
+          <div
+            className="accounts-temporary-password"
+            role="region"
+            aria-label="Kata sandi sementara"
+          >
+            <p>
+              Kata sandi sementara untuk <strong>{issued.name}</strong>. Hanya ditampilkan sekali;
+              salin sekarang dan berikan langsung kepada pemilik akun.
+            </p>
+            <code>{issued.password}</code>
+            <div className="accounts-row-actions">
+              <button
+                className="admin-secondary"
+                type="button"
+                onClick={() =>
+                  navigator.clipboard
+                    ?.writeText(issued.password)
+                    .then(() => active.current && setCopied(true))
+                    .catch(() => {})
+                }
+              >
+                {copied ? 'Tersalin' : 'Salin'}
+              </button>
+              <button className="admin-text-button" type="button" onClick={() => setIssued(null)}>
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
         {data && (
           <>
             <div className="accounts-table-wrap">
@@ -295,8 +356,11 @@ export default function AdminAccountsPage() {
                   {data.users.map((account) => (
                     <tr key={account.id} data-account-id={account.id}>
                       <td data-label="Akun">
-                        <strong>{account.name}</strong>
-                        <span className="accounts-secondary">{account.email}</span>
+                        <div className="accounts-identity">
+                          <AccountPhoto account={account} />
+                          <strong>{account.name}</strong>
+                        </div>
+                        <span className="accounts-secondary">{account.email || 'Tanpa email'}</span>
                         {account.phone && (
                           <span className="accounts-secondary">{account.phone}</span>
                         )}
@@ -310,6 +374,7 @@ export default function AdminAccountsPage() {
                             Buka WhatsApp ↗
                           </a>
                         )}
+                        <AccountAddress account={account} />
                         {account.linkedStoreCount > 0 && (
                           <div className="accounts-store-links">
                             <strong>{account.linkedStoreCount} toko terhubung</strong>
@@ -332,15 +397,22 @@ export default function AdminAccountsPage() {
                         <strong>
                           {account.role === 'owner'
                             ? roles.owner
-                            : customerRoles[account.customerRole] && account.customerRole
-                              ? customerRoles[account.customerRole]
-                              : roles[account.role] || account.role}
+                            : staffOf(account)
+                              ? staffOf(account).label
+                              : customerRoles[account.customerRole] && account.customerRole
+                                ? customerRoles[account.customerRole]
+                                : roles[account.role] || account.role}
                         </strong>
-                        {account.customerRole && (
+                        {(account.customerRole || staffOf(account)) && (
                           <span className="accounts-secondary">
                             {account.role === 'admin'
                               ? 'Admin + melihat daftar pembeli'
-                              : 'Hanya melihat daftar pembeli'}
+                              : staffOf(account)
+                                ? staffOf(account).note +
+                                  (account.customerRole
+                                    ? ' · ' + customerRoles[account.customerRole]
+                                    : '')
+                                : 'Hanya melihat daftar pembeli'}
                           </span>
                         )}
                       </td>
@@ -387,6 +459,16 @@ export default function AdminAccountsPage() {
                                 Atur akses
                               </button>
                             )}
+                          {account.canResetPassword && (
+                            <button
+                              className="admin-text-button"
+                              type="button"
+                              disabled={busy || loading}
+                              onClick={() => open(account, 'reset-password')}
+                            >
+                              Reset sandi
+                            </button>
+                          )}
                           {account.canDisable && (
                             <button
                               className="admin-text-button"
@@ -479,16 +561,18 @@ export default function AdminAccountsPage() {
           <p>
             <strong>{target.account.name}</strong>
             <br />
-            {target.account.email}
+            {target.account.email || target.account.phone}
           </p>
           <p>
             {target.action === 'customer-access'
-              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Mereka menggunakan akun dan kata sandinya sendiri. Izin ini tidak memberi akses mengubah atau menghapus akun.'
-              : target.action === 'delete'
-                ? 'Akun ini akan dihapus permanen dan tidak dapat dipulihkan melalui website.'
-                : target.action === 'disable'
-                  ? 'Akses akun dihentikan dan sesi lama diakhiri. Pesanan serta stok tetap dikelola seperti sebelumnya.'
-                  : 'Akun dapat masuk kembali. Sesi dan tautan pemulihan lama tetap tidak berlaku.'}
+              ? 'Ketua, Wakil, dan staf dapat melihat daftar pembeli. Staf katalog dan staf piutang bisa membuka satu bagian Admin. Mereka menggunakan akun dan kata sandinya sendiri dan tidak bisa mengubah atau menghapus akun.'
+              : target.action === 'reset-password'
+                ? 'Kata sandi akun diganti dengan kata sandi acak yang ditampilkan sekali setelah ini. Semua sesi lama akun diakhiri. Pakai hanya jika pemilik akun meminta dan identitasnya sudah Anda pastikan.'
+                : target.action === 'delete'
+                  ? 'Akun ini akan dihapus permanen dan tidak dapat dipulihkan melalui website.'
+                  : target.action === 'disable'
+                    ? 'Akses akun dihentikan dan sesi lama diakhiri. Pesanan serta stok tetap dikelola seperti sebelumnya.'
+                    : 'Akun dapat masuk kembali. Sesi dan tautan pemulihan lama tetap tidak berlaku.'}
           </p>
           <div className="accounts-action-fields">
             {target.action === 'customer-access' && (
@@ -506,7 +590,8 @@ export default function AdminAccountsPage() {
                       key={value}
                       value={value}
                       disabled={
-                        Boolean(value) && (!target.account.active || !target.account.emailVerified)
+                        Boolean(value) &&
+                        (!target.account.active || !target.account.contactVerified)
                       }
                     >
                       {label}
@@ -514,10 +599,43 @@ export default function AdminAccountsPage() {
                   ))}
                 </select>
                 <p id="account-customer-help" className="accounts-secondary">
-                  {target.account.active && target.account.emailVerified
+                  {target.account.active && target.account.contactVerified
                     ? 'Ketiga peran memiliki akses melihat yang sama. Pilih Tanpa akses untuk mencabut izin.'
-                    : 'Akun harus aktif dan emailnya dikonfirmasi sebelum diberi izin. Izin yang sudah ada tetap dapat dicabut.'}
+                    : 'Akun harus aktif dan email atau nomor WhatsApp-nya dikonfirmasi sebelum diberi izin. Izin yang sudah ada tetap dapat dicabut.'}
                 </p>
+                {target.account.role === 'user' && (
+                  <>
+                    <label htmlFor="account-staff-access">Akses Admin</label>
+                    <select
+                      id="account-staff-access"
+                      value={staffAccess}
+                      onChange={(event) => setStaffAccess(event.target.value)}
+                      disabled={busy}
+                      aria-describedby="account-staff-help"
+                    >
+                      {Object.entries(STAFF_ACCESS_OPTIONS).map(([value, label]) => (
+                        <option
+                          key={value}
+                          value={value}
+                          disabled={
+                            Boolean(value) &&
+                            value !== target.account.staffAccess &&
+                            (!target.account.active || !target.account.contactVerified)
+                          }
+                        >
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <p id="account-staff-help" className="accounts-secondary">
+                      {staffAccess === 'catalog'
+                        ? 'Katalog saja: menambah, mengubah, dan menghapus produk; menambah dan mengubah PT pemasok, merek, dan kategori (menghapusnya tetap Admin). Pesanan, piutang, dan data pelanggan tertutup.'
+                        : staffAccess === 'receivables'
+                          ? 'Hanya Piutang: melihat utang toko dan mencatat pembayaran. Jatuh tempo tetap diatur Pemilik. Pesanan, katalog, dan data akun tertutup.'
+                          : 'Akun tidak bisa membuka Admin.'}
+                    </p>
+                  </>
+                )}
               </>
             )}
             <label htmlFor="account-action-reason">Alasan</label>
@@ -532,10 +650,14 @@ export default function AdminAccountsPage() {
             />
             {target.action === 'delete' && (
               <>
-                <label htmlFor="account-confirm-email">Ketik email akun yang akan dihapus</label>
+                <label htmlFor="account-confirm-email">
+                  {target.account.email
+                    ? 'Ketik email akun yang akan dihapus'
+                    : 'Ketik nomor HP akun yang akan dihapus'}
+                </label>
                 <input
                   id="account-confirm-email"
-                  type="email"
+                  type={target.account.email ? 'email' : 'tel'}
                   autoComplete="off"
                   value={confirmEmail}
                   onChange={(event) => setConfirmEmail(event.target.value)}
@@ -557,5 +679,49 @@ export default function AdminAccountsPage() {
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+/** The account's profile photo (opens full size), or its initial. */
+function AccountPhoto({ account }) {
+  const initial = (account.name || '?').trim().charAt(0).toUpperCase();
+  if (!account.avatarUrl)
+    return (
+      <span className="accounts-avatar is-empty" aria-hidden="true">
+        {initial}
+      </span>
+    );
+  return (
+    <a
+      className="accounts-avatar"
+      href={account.avatarUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={'Lihat foto profil ' + account.name}
+    >
+      <img src={account.avatarUrl} alt="" loading="lazy" width="48" height="48" />
+    </a>
+  );
+}
+
+/** Where the account delivers to, with a map link to find it. */
+function AccountAddress({ account }) {
+  const address = (account.address || '').trim();
+  if (!address) return <span className="accounts-address is-missing">Alamat belum diisi</span>;
+  return (
+    <div className="accounts-address">
+      <span className="accounts-address-label">Alamat</span>
+      <span>{address}</span>
+      {!account.addressComplete && (
+        <span className="accounts-address-note">Alamat lama · kelurahan belum dipilih</span>
+      )}
+      <a
+        href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Buka di Maps ↗
+      </a>
+    </div>
   );
 }

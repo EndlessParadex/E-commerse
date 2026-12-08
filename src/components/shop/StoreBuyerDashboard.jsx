@@ -1,12 +1,18 @@
 import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import { products } from '../../data/products';
+import { cartCounts } from '../../data/cartValidation';
 import { storeBuyerSelections } from '../../data/storeBuyerSelections';
+import { homePromotions } from '../../data/homePromotions';
+import useRecommendations from '../../state/useRecommendations';
+import { useContext } from 'react';
+import { DeliveryContext } from '../../state/useDelivery';
 import { productGallery } from '../../data/productGallery';
 import { rupiah } from './shopPresentation';
 import ProductImage from './ProductImage';
 import CategoryShortcuts from './CategoryShortcuts';
 import SupplierSection from './SupplierSection';
 import './StoreBuyerDashboard.css';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 const weekdays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const wibToday = () => {
@@ -118,11 +124,7 @@ function StoreProductCard({ entry, featured = false }) {
       className={'bam-buyer-product-card' + (featured ? ' is-promo' : '')}
       key={product.groupId || product.id}
     >
-      <a
-        className={'bam-buyer-product-photo color-' + (product.color || 'sky')}
-        href={href}
-        aria-label={'Lihat ' + name}
-      >
+      <a className="bam-buyer-product-photo" href={href} aria-label={'Lihat ' + name}>
         {discounted && <span className="bam-buyer-discount">−{discount}%</span>}
         <ProductImage product={preview} variant="promo" />
       </a>
@@ -130,7 +132,7 @@ function StoreProductCard({ entry, featured = false }) {
         <a href={href} className="bam-buyer-product-title">
           {name}
         </a>
-        <small>{product.sizeLabel || 'Pilih kemasan'}</small>
+        <small>{displaySize(product.sizeLabel) || 'Pilih kemasan'}</small>
       </div>
       <div className="bam-buyer-product-bottom">
         <span>
@@ -160,15 +162,29 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
   const schedule = store?.deliverySchedule;
   const period = cart?.store && store && cart.store.id === store.id ? cart.date : null;
   const deliveryDate = displayDate(period) || displayDate(nextStoreDelivery(schedule, wibToday()));
-  const packages = (cart?.items || []).reduce(
-    (total, item) => total + (Number(item.quantity) || 0),
-    0,
-  );
+  const counts = cartCounts(cart?.items);
+  const packages = counts.packages;
   const scheduleText = schedule
     ? `Setiap ${weekdays[schedule.weekday] || 'hari terjadwal'} · ${schedule.intervalWeeks === 2 ? 'dua mingguan' : 'mingguan'}`
     : 'Jadwal ditentukan Admin';
   const status = cartStatus(cart);
-  const { promos, recommendations } = storeBuyerSelections(products);
+  const { promos, recommendations: catalogPicks } = storeBuyerSelections(products);
+  // From this store's (and this account's) orders; the catalog selection until it loads.
+  const picks = useRecommendations(useContext(DeliveryContext)?.user?.id, 6);
+  const promoGroups = new Set(promos.map(({ product }) => product.groupId || product.id));
+  const entryOf = new Map(
+    homePromotions(products, products.length).items.map((entry) => [
+      entry.product.groupId || entry.product.id,
+      entry,
+    ]),
+  );
+  const asEntries = (list) =>
+    list
+      .map((product) => entryOf.get(product.groupId || product.id) || { product })
+      .filter(({ product }) => !promoGroups.has(product.groupId || product.id));
+  const buyAgain = picks ? asEntries(picks.buyAgain) : [];
+  const personalPicks = picks?.forYou.length ? asEntries(picks.forYou) : [];
+  const recommendations = personalPicks.length ? personalPicks : catalogPicks;
   const bannerProducts = (promos.length ? promos : recommendations).slice(0, 3);
   const canOpenStoreCart = Boolean(store || count > 0);
   const setStoreMode = () => onCartMode?.('store');
@@ -179,7 +195,7 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
     { title: 'Jadwal pengiriman', href: '#/akun/kalender', icon: 'calendar' },
     { title: 'Pesanan toko', href: '#/pesanan', icon: 'orders' },
     { title: 'Katalog produk', href: '#/cari?q=', icon: 'catalog' },
-    { title: 'Promo & penawaran', href: '#/cari?q=', icon: 'tag' },
+    ...(promos.length ? [{ title: 'Promo & penawaran', href: '#/cari?q=', icon: 'tag' }] : []),
     { title: 'Pengaturan akun', href: '#/akun', icon: 'settings' },
   ];
 
@@ -212,7 +228,7 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
             <div>
               <strong>{cart ? `${packages} kemasan` : 'Belum tersedia'}</strong>
               <span className="bam-buyer-cart-status">{status}</span>
-              {cart && <small>{cart.items.length} SKU</small>}
+              {cart && <small>{counts.lines} SKU</small>}
             </div>
           </div>
           <a
@@ -286,13 +302,20 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
       <main className="bam-buyer-storefront-main">
         <section className="bam-buyer-promo-hero" aria-labelledby="bam-buyer-promo-title">
           <div className="bam-buyer-promo-copy">
-            <span className="bam-buyer-promo-eyebrow">PENAWARAN UNTUK TOKO</span>
+            {/* Only promise promotions when the catalog has discounted products. */}
+            <span className="bam-buyer-promo-eyebrow">
+              {promos.length ? 'PENAWARAN UNTUK TOKO' : 'KATALOG UNTUK TOKO'}
+            </span>
             <h2 id="bam-buyer-promo-title">
-              {promos.length ? 'Harga khusus untuk tokomu' : 'Temukan kebutuhan tokomu'}
+              {promos.length ? 'Harga khusus untuk toko Anda' : 'Temukan kebutuhan toko Anda'}
             </h2>
-            <p>Temukan promo dan harga dari katalog pemasok BAM.</p>
+            <p>
+              {promos.length
+                ? 'Beberapa produk sedang memakai harga khusus di katalog pemasok BAM.'
+                : 'Pilih produk, ukuran, dan kemasan yang dibutuhkan toko Anda dari katalog pemasok BAM.'}
+            </p>
             <a href="#/cari?q=">
-              Lihat semua promo <StoreIcon name="arrow" size={19} />
+              Lihat katalog <StoreIcon name="arrow" size={19} />
             </a>
           </div>
           <div className="bam-buyer-promo-art" aria-hidden="true">
@@ -331,12 +354,33 @@ export default function StoreBuyerDashboard({ shared, onCartMode }) {
           </section>
         )}
 
+        {buyAgain.length > 0 && (
+          <section className="bam-buyer-recommendations" aria-labelledby="bam-buyer-again-title">
+            <header className="bam-buyer-section-heading">
+              <h2 id="bam-buyer-again-title">Beli lagi</h2>
+              <a href="#/pesanan">
+                Pesanan toko <StoreIcon name="arrow" size={16} />
+              </a>
+            </header>
+            <p className="bam-buyer-section-note">Barang yang paling sering dipesan toko Anda.</p>
+            <div className="bam-buyer-product-grid">
+              {buyAgain.map((entry) => (
+                <StoreProductCard key={entry.product.groupId || entry.product.id} entry={entry} />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section
           className="bam-buyer-recommendations"
           aria-labelledby="bam-buyer-recommendations-title"
         >
           <header className="bam-buyer-section-heading">
-            <h2 id="bam-buyer-recommendations-title">Rekomendasi untuk toko kamu</h2>
+            <h2 id="bam-buyer-recommendations-title">
+              {picks?.basis === 'history'
+                ? 'Mungkin cocok untuk toko Anda'
+                : 'Rekomendasi untuk toko Anda'}
+            </h2>
             <a href="#/cari?q=">
               Lihat semua <StoreIcon name="arrow" size={16} />
             </a>

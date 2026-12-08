@@ -2,11 +2,14 @@ import ProductImage from './ProductImage';
 import { products } from '../../data/products';
 import { rupiah } from './shopPresentation';
 import { cartItemPresentation } from '../../data/cartItemPresentation';
+import { availableCartItems, cartCounts } from '../../data/cartValidation';
+import { cartTotals } from '../../state/shopModel';
 import PackagingSummary from './PackagingSummary';
 import AdminCartProcessing from './AdminCartProcessing';
 import { nextStoreDelivery } from '../../data/b2bDeliverySchedule';
 import { dateLabel, timeLabel, todayID, weekdays } from '../../data/sharedCartPresentation';
 import { AdminCartAdd, AdminCartQuantity } from './SharedCartItemControls';
+import { displaySize } from '../../data/sizeDisplay.js';
 
 export default function AdminCartWorkspace({
   shop,
@@ -31,6 +34,8 @@ export default function AdminCartWorkspace({
   const chosenDate = fixedDate || date;
   const steps = ['Pilih toko', 'Kelola barang', 'Periksa', 'Finalisasi'];
   const stage = !cart ? 0 : cart.status === 'open' ? 1 : cart.status === 'locked' ? 2 : 3;
+  // Totals of this store's cart (not the Admin's own cart), without SKUs removed from the catalog.
+  const storeTotals = cartTotals(availableCartItems(cart?.items || []));
   return (
     <div
       id="shared-panel-cart"
@@ -200,7 +205,7 @@ export default function AdminCartWorkspace({
                     )}
                   </p>
                   <p className="shared-cart-overview">
-                    {cart.items.length} SKU · {shop.quantity} kemasan
+                    {cartCounts(cart.items).lines} SKU · {storeTotals.quantity} kemasan
                     <span className={'shared-cart-status status-' + cart.status}>
                       {cart.status === 'open'
                         ? cart.reviewRequested
@@ -268,7 +273,7 @@ export default function AdminCartWorkspace({
                       return (
                         <li key={item.id} className="shared-item">
                           <div className="shared-item-identity">
-                            <div className={'shared-item-photo ' + (display.product.color || '')}>
+                            <div className="shared-item-photo">
                               <ProductImage product={display.product} variant="thumbnail" />
                             </div>
                             <div>
@@ -280,7 +285,7 @@ export default function AdminCartWorkspace({
                                 )}
                               </h3>
                               <p className="shared-sku">SKU: {item.id}</p>
-                              <p>{display.sizeLabel}</p>
+                              <p>{displaySize(display.sizeLabel)}</p>
                               <PackagingSummary
                                 packaging={item.packaging}
                                 quantity={item.quantity}
@@ -420,7 +425,7 @@ export default function AdminCartWorkspace({
                   </div>
                   <div>
                     <span>Kemasan</span>
-                    <strong>{shop.quantity}</strong>
+                    <strong>{storeTotals.quantity}</strong>
                   </div>
                   <div>
                     <span>Versi</span>
@@ -428,7 +433,7 @@ export default function AdminCartWorkspace({
                   </div>
                 </div>
                 <p>
-                  Subtotal barang <strong>{rupiah(shop.subtotal)}</strong>
+                  Subtotal barang <strong>{rupiah(storeTotals.subtotal)}</strong>
                 </p>
                 <p>
                   {cart.status === 'finalized'

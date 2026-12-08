@@ -1,12 +1,14 @@
 import useCompany from '../../state/useCompany';
 import CompanyBrand from '../layout/CompanyBrand';
-import { useEffect, useState } from 'react';
-import { promoSlides } from '../../data/promoSlides';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { bannerState, homeSlides, loadBanners, subscribeBanners } from '../../data/homeBanners';
 import './PromoCarousel.css';
 import ProductImage, { ProductPlaceholderIcon } from './ProductImage';
 import { productVariants } from '../../data/products';
 import { packagingOptionLabel } from '../../data/packagingPresentation';
 import { productGallery } from '../../data/productGallery';
+import { PRICE_LOCKED, hasPrice } from './shopPresentation';
+import { displaySize } from '../../data/sizeDisplay.js';
 const rupiah = (value) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -33,9 +35,16 @@ function Arrow({ back = false }) {
   );
 }
 
-export default function PromoCarousel({ catalog, categoryList } = {}) {
+export default function PromoCarousel({ catalog, categoryList, preview } = {}) {
   const { profile: companyProfile } = useCompany();
-  const slides = promoSlides(catalog, categoryList);
+  const banners = useSyncExternalStore(subscribeBanners, bannerState, bannerState);
+  // `preview` (admin editor) shows exactly the given slides, without loading saved banners.
+  const slides = preview || homeSlides(catalog, categoryList, banners);
+  // The admin preview sits inside a page that has its own heading.
+  const BrandHeading = preview ? 'p' : 'h1';
+  useEffect(() => {
+    if (!preview && !bannerState().loaded) loadBanners();
+  }, [preview]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -70,13 +79,13 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
   const currentIndex = index % slides.length;
   const slide = slides[currentIndex];
   // Give uploaded photos the spotlight, while retaining the actual featured SKUs.
-  const featured = [...slide.featured].sort(
+  const featured = [...(slide.featured || [])].sort(
     (a, b) => Number(Boolean(firstPhoto(b))) - Number(Boolean(firstPhoto(a))),
   );
   const titleLines = slide.title.split('\n');
   return (
     <section
-      className={`bam-promo bam-promo--${slide.theme}`}
+      className={`bam-promo bam-promo--${slide.theme}${playing && slides.length > 1 ? ' is-playing' : ''}`}
       aria-label={`Pilihan katalog ${companyProfile.legalName}`}
       aria-roledescription="carousel"
       onMouseEnter={() => setHovered(true)}
@@ -95,10 +104,10 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
       >
         <div className="bam-promo-copy">
           {/* One fixed page heading says what the store is; slide titles change below it. */}
-          <h1 className="bam-promo-brand">
+          <BrandHeading className="bam-promo-brand">
             <CompanyBrand />
             <span>Grosir kebutuhan toko dari {companyProfile.legalName}</span>
-          </h1>
+          </BrandHeading>
           <span className="bam-promo-eyebrow">
             <span aria-hidden="true" />
             {slide.category}
@@ -122,15 +131,25 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
             </a>
           </div>
         </div>
-        <div className={'bam-promo-showcase' + (!slide.featured.length ? ' is-empty' : '')}>
-          {featured.length > 0 ? (
+        <div
+          className={
+            'bam-promo-showcase' +
+            (slide.image ? ' has-poster' : !featured.length ? ' is-empty' : '')
+          }
+        >
+          {slide.image ? (
+            <a className="bam-promo-poster" href={slide.href} tabIndex={-1}>
+              <img src={slide.image} alt={slide.imageAlt} decoding="async" />
+            </a>
+          ) : featured.length > 0 ? (
             <>
               <div className={'bam-promo-products' + (featured.length === 1 ? ' is-single' : '')}>
                 {featured.map((product, i) => {
                   const variants = productVariants(product.id);
                   const name = product.baseName || product.name;
                   const packaging = packagingOptionLabel(product, variants);
-                  const discounted = product.oldPrice > product.price;
+                  const priceShown = hasPrice(product.price);
+                  const discounted = priceShown && product.oldPrice > product.price;
                   const saving = discounted
                     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
                     : 0;
@@ -143,7 +162,7 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
                       }
                       href={`#/produk/${encodeURIComponent(product.id)}`}
                       key={product.id}
-                      aria-label={`Lihat ${name}${product.sizeLabel ? ', ' + product.sizeLabel : ''}, ${packaging}, ${rupiah(product.price)}`}
+                      aria-label={`Lihat ${name}${product.sizeLabel ? ', ' + displaySize(product.sizeLabel) : ''}, ${packaging}, ${priceShown ? rupiah(product.price) : PRICE_LOCKED}`}
                     >
                       <div className={'bam-promo-product-visual' + (photo ? ' has-photo' : '')}>
                         {i === 0 && (
@@ -183,7 +202,7 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
                             {name}
                           </h3>
                           <span className="bam-promo-product-size">
-                            {product.sizeLabel && <span>{product.sizeLabel}</span>}
+                            {product.sizeLabel && <span>{displaySize(product.sizeLabel)}</span>}
                             <span>{packaging}</span>
                           </span>
                         </div>
@@ -191,14 +210,18 @@ export default function PromoCarousel({ catalog, categoryList } = {}) {
                           <div className="bam-promo-old-price">
                             {discounted && <del>{rupiah(product.oldPrice)}</del>}
                           </div>
-                          <span
-                            className={
-                              'bam-promo-price' + (product.price >= 10_000_000 ? ' is-long' : '')
-                            }
-                          >
-                            <span>Rp</span>
-                            <strong>{priceNumber(product.price)}</strong>
-                          </span>
+                          {priceShown ? (
+                            <span
+                              className={
+                                'bam-promo-price' + (product.price >= 10_000_000 ? ' is-long' : '')
+                              }
+                            >
+                              <span>Rp</span>
+                              <strong>{priceNumber(product.price)}</strong>
+                            </span>
+                          ) : (
+                            <span className="bam-promo-price is-locked">{PRICE_LOCKED}</span>
+                          )}
                         </div>
                         <span className="bam-promo-product-link">
                           <span>Lihat produk</span>

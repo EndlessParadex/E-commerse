@@ -780,3 +780,8 @@
     transition: none;
   }
 }
+.bam-buyer-section-note {
+  margin: -8px 0 14px;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
-import { mkdtempSync, unlinkSync, rmdirSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { mkdtempSync, unlinkSync, rmdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +38,33 @@ async function request(app, method, url, body, cookie = '', extra = {}) {
   return result;
 }
 const cookieOf = (response) => response.headers['set-cookie'].split(';')[0];
+// For binary or compressed responses that are not plain JSON.
+async function rawRequest(app, url, extra = {}) {
+  const req = Readable.from([]);
+  req.method = 'GET';
+  req.url = url;
+  req.headers = { host: 'bam.test', ...extra };
+  let result;
+  const res = {
+    writeHead(status, headers) {
+      result = { status, headers };
+    },
+    end(value) {
+      result.body = value === undefined ? Buffer.alloc(0) : Buffer.from(value);
+    },
+  };
+  await app.handler(req, res);
+  return result;
+}
+const pngBytes = () => Buffer.from(png.split(',')[1], 'base64');
+async function assertCatalogPhoto(app, url) {
+  assert.match(url, /^\/api\/catalog\/photos\/[a-f0-9]{64}\.png$/);
+  const photo = await rawRequest(app, url);
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers['content-type'], 'image/png');
+  assert.match(photo.headers['cache-control'], /immutable/);
+  assert.ok(photo.body.equals(pngBytes()), 'the photo URL serves the stored photo');
+}
 async function adminCookie(app) {
   app.db
     .prepare(
@@ -61,7 +89,8 @@ test('registrasi, peran admin, cookie dan logout ditegakkan oleh server', async 
   try {
     const registration = await request(app, 'POST', '/api/auth/register', {
       name: 'User Test',
-      address: 'Alamat pengguna contoh',
+      street: 'Alamat pengguna contoh',
+      villageCode: '19.02.01.1001',
       email: 'user@test.id',
       phone: '081234560001',
       password,
@@ -93,7 +122,11 @@ test('registrasi, peran admin, cookie dan logout ditegakkan oleh server', async 
       app,
       'PUT',
       `/api/admin/users/${active.body.user.id}`,
-      { name: 'Nama Disusupi', address: 'Alamat korban yang diubah tanpa izin' },
+      {
+        name: 'Nama Disusupi',
+        street: 'Alamat korban yang diubah tanpa izin',
+        villageCode: '19.02.01.1001',
+      },
       userCookie,
     );
     assert.equal(unauthorizedProfile.status, 403);
@@ -105,7 +138,8 @@ test('registrasi, peran admin, cookie dan logout ditegakkan oleh server', async 
       (
         await request(app, 'POST', '/api/auth/register', {
           name: 'User Test',
-          address: 'Alamat pengguna contoh',
+          street: 'Alamat pengguna contoh',
+          villageCode: '19.02.01.1001',
           email: 'USER@test.id',
           phone: '081234560001',
           password,
@@ -129,7 +163,11 @@ test('registrasi, peran admin, cookie dan logout ditegakkan oleh server', async 
       app,
       'PUT',
       `/api/admin/users/${active.body.user.id}`,
-      { name: 'User Diperbarui', address: 'Alamat pelanggan yang diperbarui pemilik' },
+      {
+        name: 'User Diperbarui',
+        street: 'Alamat pelanggan yang diperbarui pemilik',
+        villageCode: '19.02.01.1001',
+      },
       cookie,
     );
     assert.equal(ownerProfile.status, 200);
@@ -138,7 +176,12 @@ test('registrasi, peran admin, cookie dan logout ditegakkan oleh server', async 
       app,
       'PUT',
       '/api/profile',
-      { name: 'User Baru', address: 'Alamat pengguna baru', role: 'admin' },
+      {
+        name: 'User Baru',
+        street: 'Alamat pengguna baru',
+        villageCode: '19.02.01.1001',
+        role: 'admin',
+      },
       userCookie,
     );
     assert.equal(profile.body.user.role, 'user');
@@ -168,7 +211,7 @@ test('katalog relasional: simpan valid, tolak SKU/harga/relasi salah dan konflik
   const app = createApp({ dbPath: ':memory:' });
   try {
     const cookie = await adminCookie(app);
-    const initial = (await request(app, 'GET', '/api/catalog')).body;
+    const initial = (await request(app, 'GET', '/api/catalog', undefined, cookie)).body;
     assert.equal(initial.edits.length, 8);
     assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM catalog_variants').get().n, 25);
     const candidate = structuredClone(initial);
@@ -208,7 +251,7 @@ test('katalog relasional: simpan valid, tolak SKU/harga/relasi salah dan konflik
     assert.equal(saved.status, 200);
     assert.equal(saved.body.revision, 1);
     assert.equal(saved.body.edits.length, 9);
-    const publicCatalog = (await request(app, 'GET', '/api/catalog')).body;
+    const publicCatalog = (await request(app, 'GET', '/api/catalog', undefined, cookie)).body;
     // The public API adds review ratings on top of the stored catalog.
     assert.ok(publicCatalog.edits.every((entry) => entry.rating === 0 && entry.reviewCount === 0));
     for (const entry of publicCatalog.edits) {
@@ -216,7 +259,7 @@ test('katalog relasional: simpan valid, tolak SKU/harga/relasi salah dan konflik
       delete entry.reviewCount;
     }
     assert.equal(publicCatalog.edits[0].baseName, 'Produk dari database');
-    assert.equal(publicCatalog.edits[0].image, png);
+    await assertCatalogPhoto(app, publicCatalog.edits[0].image);
     assert.equal(
       publicCatalog.masters.categories.find((entry) => entry.id === 'category-test').icon,
       '🥔',
@@ -261,7 +304,7 @@ test('katalog relasional: simpan valid, tolak SKU/harga/relasi salah dan konflik
       mutate(invalid);
       const rejected = await request(app, 'PUT', '/api/admin/catalog', invalid, cookie);
       assert.equal(rejected.status, 422, JSON.stringify(rejected.body));
-      assert.deepEqual(app.catalog.snapshot(), publicCatalog);
+      assert.deepEqual(app.catalog.publicSnapshot(), publicCatalog);
     }
     // A database failure midway through writing must restore all catalog tables.
     app.db.exec(
@@ -271,7 +314,69 @@ test('katalog relasional: simpan valid, tolak SKU/harga/relasi salah dan konflik
       (await request(app, 'PUT', '/api/admin/catalog', publicCatalog, cookie)).status,
       500,
     );
-    assert.deepEqual(app.catalog.snapshot(), publicCatalog);
+    assert.deepEqual(app.catalog.publicSnapshot(), publicCatalog);
+  } finally {
+    app.db.close();
+  }
+});
+
+test('katalog publik: foto sebagai URL ber-cache, JSON terkompresi dengan ETag, simpan ulang memakai URL', async () => {
+  const app = createApp({ dbPath: ':memory:' });
+  try {
+    const cookie = await adminCookie(app);
+    const next = app.catalog.snapshot();
+    next.edits[0].image = png;
+    next.edits[0].gallery = [{ src: png, alt: 'Depan' }];
+    next.masters.brands[0].logo = png;
+    assert.equal((await request(app, 'PUT', '/api/admin/catalog', next, cookie)).status, 200);
+    const plain = await request(app, 'GET', '/api/catalog', undefined, cookie);
+    const body = plain.body;
+    assert.ok(!JSON.stringify(body).includes('data:image'), 'no inline photos are sent');
+    await assertCatalogPhoto(app, body.edits[0].image);
+    await assertCatalogPhoto(app, body.edits[0].gallery[0].src);
+    await assertCatalogPhoto(app, body.masters.brands[0].logo);
+    assert.equal(plain.headers['cache-control'], 'private, no-cache');
+    assert.match(plain.headers.vary, /Cookie/);
+    assert.ok(plain.headers.etag);
+    const zipped = await rawRequest(app, '/api/catalog', { 'accept-encoding': 'gzip', cookie });
+    assert.equal(zipped.headers['content-encoding'], 'gzip');
+    assert.deepEqual(JSON.parse(gunzipSync(zipped.body)), body);
+    const again = await rawRequest(app, '/api/catalog', {
+      'if-none-match': plain.headers.etag,
+      cookie,
+    });
+    assert.equal(again.status, 304);
+    assert.equal(again.body.length, 0);
+    // The admin form sends the photo URLs back unchanged; the stored photos stay the same.
+    body.edits[0].variants[0].price = '18500';
+    for (const entry of body.edits) {
+      delete entry.rating;
+      delete entry.reviewCount;
+    }
+    const resaved = await request(app, 'PUT', '/api/admin/catalog', body, cookie);
+    assert.equal(resaved.status, 200, JSON.stringify(resaved.body));
+    // Stored once in catalog_photos; the catalog rows keep only the URL.
+    const photoUrl = body.edits[0].image;
+    assert.equal(app.catalog.snapshot().edits[0].image, photoUrl);
+    assert.equal(app.catalog.snapshot().edits[0].gallery[0].src, photoUrl);
+    assert.equal(app.catalog.snapshot().masters.brands[0].logo, photoUrl);
+    assert.equal(app.db.prepare('SELECT COUNT(*) n FROM catalog_photos').get().n, 1);
+    assert.equal(
+      app.db.prepare("SELECT COUNT(*) n FROM catalog_products WHERE data LIKE '%data:image%'").get()
+        .n,
+      0,
+    );
+    // A photo URL that is not part of the catalog is refused without changing anything.
+    const unknown = structuredClone(resaved.body);
+    unknown.edits[0].image = '/api/catalog/photos/' + 'a'.repeat(64) + '.png';
+    const refused = await request(app, 'PUT', '/api/admin/catalog', unknown, cookie);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error, 'photo_missing');
+    assert.equal(app.catalog.snapshot().edits[0].image, photoUrl);
+    assert.equal(
+      (await rawRequest(app, '/api/catalog/photos/' + 'b'.repeat(64) + '.png')).status,
+      404,
+    );
   } finally {
     app.db.close();
   }
@@ -293,9 +398,9 @@ test('katalog dan foto tetap ada setelah database dibuka kembali', async () => {
     assert.equal((await request(app, 'PUT', '/api/admin/catalog', next, cookie)).status, 200);
     app.db.close();
     app = createApp({ dbPath: path });
-    const publicCatalog = await request(app, 'GET', '/api/catalog');
+    const publicCatalog = await request(app, 'GET', '/api/catalog', undefined, cookie);
     assert.equal(publicCatalog.body.revision, 1);
-    assert.equal(publicCatalog.body.edits[0].image, png);
+    await assertCatalogPhoto(app, publicCatalog.body.edits[0].image);
     assert.equal(publicCatalog.body.edits[0].variants[0].price, '19000');
     assert.equal(publicCatalog.body.edits[0].color, 'sky');
     assert.equal(publicCatalog.body.masters.suppliers[0].color, 'rose');
@@ -363,7 +468,8 @@ test('asal permintaan, JSON, batas ukuran dan percobaan login diperiksa', async 
       name: 'User Test',
       email: 'test@test.id',
       phone: '081234560002',
-      address: 'Alamat lengkap test',
+      street: 'Alamat lengkap test',
+      villageCode: '19.02.01.1001',
       password,
     };
     assert.equal(
@@ -450,7 +556,8 @@ test('public HTTPS app origin enables Secure session cookies even without NODE_E
       name: 'HTTPS Account',
       email: 'https-account@fixture.test',
       phone: '081234560009',
-      address: 'Alamat HTTPS Test Panjang',
+      street: 'Alamat HTTPS Test Panjang',
+      villageCode: '19.02.01.1001',
       password,
     };
     const response = await request(app, 'POST', '/api/auth/register', value, '', {
@@ -460,6 +567,135 @@ test('public HTTPS app origin enables Secure session cookies even without NODE_E
     // Session cookies are issued only after a successful login/verification.
     // This test checks that the origin-specific safety policy is enabled.
     assert.equal(response.headers?.['set-cookie']?.includes('Secure') ?? true, true);
+  } finally {
+    app.db.close();
+  }
+});
+
+test('pengunjung tanpa akun melihat katalog tanpa harga; harga hanya untuk akun yang masuk', async () => {
+  const app = createApp({ dbPath: ':memory:' });
+  try {
+    const cookie = await adminCookie(app);
+    const guest = await request(app, 'GET', '/api/catalog');
+    assert.equal(guest.status, 200);
+    assert.equal(guest.body.pricesHidden, true);
+    const variants = guest.body.edits.flatMap((draft) => draft.variants);
+    assert.ok(variants.length > 0);
+    assert.ok(variants.every((variant) => variant.price === null && variant.oldPrice === null));
+    // Names and photos stay visible for the home page.
+    assert.ok(guest.body.edits.every((draft) => draft.baseName));
+    const signedIn = await request(app, 'GET', '/api/catalog', undefined, cookie);
+    assert.equal(signedIn.body.pricesHidden, undefined);
+    assert.ok(
+      signedIn.body.edits.flatMap((draft) => draft.variants).every((v) => Number(v.price) > 0),
+    );
+    // The two answers never share a cache entry.
+    assert.notEqual(guest.headers.etag, signedIn.headers.etag);
+    const stale = await rawRequest(app, '/api/catalog', { 'if-none-match': signedIn.headers.etag });
+    assert.equal(stale.status, 200);
+    assert.equal(JSON.parse(stale.body).pricesHidden, true);
+  } finally {
+    app.db.close();
+  }
+});
+
+test('database lama: foto inline dipindah ke catalog_photos tanpa mengubah URL publik atau revisi', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'bam-catalog-move-'));
+  const path = join(directory, 'test.sqlite');
+  let app;
+  try {
+    app = createApp({ dbPath: path });
+    const cookie = await adminCookie(app);
+    const next = app.catalog.snapshot();
+    next.edits[0].image = png;
+    next.edits[0].gallery = [{ src: png, alt: 'Depan' }];
+    next.edits[0].variants[0].gallery = [{ src: png, alt: '' }];
+    next.masters.brands[0].logo = png;
+    next.masters.suppliers[0].logo = png;
+    assert.equal((await request(app, 'PUT', '/api/admin/catalog', next, cookie)).status, 200);
+    const before = (await request(app, 'GET', '/api/catalog', undefined, cookie)).body;
+    // Put the database back in the pre-0025 shape: photos inline, no photo table.
+    const inline = (value) =>
+      JSON.parse(JSON.stringify(value).replaceAll(before.edits[0].image, png));
+    for (const row of app.db.prepare('SELECT id,data FROM catalog_products').all())
+      app.db
+        .prepare('UPDATE catalog_products SET data=? WHERE id=?')
+        .run(JSON.stringify(inline(JSON.parse(row.data))), row.id);
+    for (const row of app.db.prepare('SELECT id,data FROM catalog_suppliers').all())
+      app.db
+        .prepare('UPDATE catalog_suppliers SET data=? WHERE id=?')
+        .run(JSON.stringify(inline(JSON.parse(row.data))), row.id);
+    app.db.prepare("UPDATE catalog_brands SET logo=? WHERE logo!=''").run(png);
+    app.db.exec('DROP TABLE catalog_photos');
+    app.db.close();
+
+    app = createApp({ dbPath: path });
+    const after = (await request(app, 'GET', '/api/catalog', undefined, cookie)).body;
+    assert.deepEqual(after, before, 'same URLs, same revision, same everything');
+    await assertCatalogPhoto(app, after.edits[0].variants[0].gallery[0].src);
+    await assertCatalogPhoto(app, after.masters.suppliers[0].logo);
+    for (const [table, column] of [
+      ['catalog_products', 'data'],
+      ['catalog_suppliers', 'data'],
+      ['catalog_brands', 'logo'],
+    ])
+      assert.equal(
+        app.db.prepare(`SELECT COUNT(*) n FROM ${table} WHERE ${column} LIKE '%data:image%'`).get()
+          .n,
+        0,
+        table,
+      );
+  } finally {
+    app?.db.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('PT per kemasan: renceng dari PT lain tersimpan, divalidasi, dan tidak hilang oleh klien lama', async () => {
+  const app = createApp({ dbPath: ':memory:' });
+  try {
+    const cookie = await adminCookie(app);
+    const save = (value) => request(app, 'PUT', '/api/admin/catalog', value, cookie);
+    const initial = (await request(app, 'GET', '/api/catalog', undefined, cookie)).body;
+    assert.equal(initial.capabilities.variantSuppliers, true);
+    const candidate = structuredClone(initial);
+    const product = candidate.edits[0];
+    const brand = candidate.masters.brands.find((entry) => entry.id === product.brandId);
+    candidate.masters.suppliers.push({
+      id: 'pt-distributor',
+      name: 'PT Distributor',
+      initials: 'PD',
+      color: 'sky',
+      logo: '',
+    });
+    // A PT that does not supply the brand cannot supply one of its packagings.
+    product.variants[0].supplierId = 'pt-distributor';
+    let saved = await save(candidate);
+    assert.equal(saved.status, 422, JSON.stringify(saved.body));
+    assert.match(JSON.stringify(saved.body), /PT pemasok kemasan/);
+
+    brand.supplierIds.push('pt-distributor');
+    saved = await save(candidate);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const sku = product.variants[0].id;
+    const stored = () =>
+      app.catalog.snapshot().edits.find((entry) => entry.groupId === product.groupId);
+    assert.equal(stored().variants[0].supplierId, 'pt-distributor');
+    assert.equal(stored().supplierId, product.supplierId, 'the product keeps its own PT');
+    assert.equal(stored().variants[1]?.supplierId, undefined);
+
+    // An older client sends the variant without the field: the saved PT stays.
+    const older = structuredClone(saved.body);
+    delete older.edits[0].variants[0].supplierId;
+    assert.equal((await save(older)).status, 200);
+    assert.equal(stored().variants[0].supplierId, 'pt-distributor');
+
+    // Choosing "same as the product" clears it; the brand link can then be removed.
+    const cleared = structuredClone(app.catalog.snapshot());
+    cleared.edits[0].variants[0].supplierId = '';
+    assert.equal((await save(cleared)).status, 200);
+    assert.equal(stored().variants[0].supplierId, undefined);
+    assert.ok(stored().variants.some((variant) => variant.id === sku));
   } finally {
     app.db.close();
   }

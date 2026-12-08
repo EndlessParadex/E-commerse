@@ -1,0 +1,816 @@
+/* Sales visit board. Every colour is a theme token, so the board follows the chosen
+   accent (blue, green, purple, orange) and dark mode like the rest of the site. */
+.sales-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* Header: title, today's progress, and the day tabs on a light accent tint. */
+.sales-board-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 24px;
+  padding: clamp(18px, 3vw, 28px) clamp(16px, 3vw, 28px) 0;
+  border-bottom: 1px solid var(--color-border-info);
+  background: linear-gradient(180deg, var(--color-surface-tint), var(--color-info-soft));
+  color: var(--color-text);
+}
+.sales-board-kicker {
+  margin: 0;
+  color: var(--color-link);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.sales-board-intro :is(h1, h2) {
+  margin: 4px 0 6px;
+  color: var(--color-text-strong);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+.sales-board-intro p:not(.sales-board-kicker) {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.sales-board-register {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-link);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-link);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.sales-board-register:hover {
+  background: var(--color-surface-hover);
+}
+.sales-board-register:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-board-progress {
+  align-self: start;
+  min-width: 200px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-info);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.sales-board-progress p {
+  margin: 0 0 8px;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+}
+.sales-board-progress strong {
+  color: var(--color-link);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.sales-board-progress-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+}
+.sales-board-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-link);
+}
+
+.sales-board-days {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 0;
+  scrollbar-width: thin;
+}
+.sales-board-days [role='tab'] {
+  flex: 0 0 auto;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 104px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-info);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sales-board-days [role='tab']:hover {
+  background: var(--color-surface-hover);
+}
+.sales-board-days [role='tab'] strong {
+  color: var(--color-text-strong);
+  font-size: 0.875rem;
+}
+.sales-board-days [role='tab'] small {
+  font-size: 0.72rem;
+}
+/* The open day joins the white body below, with the accent on its top edge. */
+.sales-board-days [role='tab'][aria-selected='true'] {
+  margin-bottom: -1px;
+  border-color: var(--color-border-info);
+  box-shadow: inset 0 3px 0 var(--color-link);
+  background: var(--color-surface);
+}
+.sales-board-days [role='tab'][aria-selected='true'] strong {
+  color: var(--color-link);
+}
+.sales-board-days [role='tab']:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.sales-board-dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+.sales-board-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border-info-strong);
+}
+.sales-board-dots i.is-filled {
+  background: var(--color-link);
+}
+
+/* Body: search, status filters, date line, cards. */
+.sales-board-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(16px, 3vw, 24px) clamp(16px, 3vw, 28px) clamp(18px, 3vw, 28px);
+}
+.sales-board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.sales-board-search {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.sales-board-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  color: var(--color-text);
+  font: inherit;
+}
+.sales-board-search input:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.sales-board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sales-board-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sales-board-filters button span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+.sales-board-filters button[aria-pressed='true'] {
+  /* Same selected look as the order filters on Pesanan saya. */
+  border-color: var(--color-border-info-strong);
+  background: var(--color-info-soft);
+  color: var(--color-link);
+}
+.sales-board-filters button[aria-pressed='true'] span {
+  background: var(--color-surface);
+}
+.sales-board-filters button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-board-meta {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sales-board-grid {
+  display: grid;
+  /* At most three columns on a wide screen, so the two card buttons always fit. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 14px;
+}
+.sales-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.sales-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sales-card-top small {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.sales-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.sales-card-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sales-card.is-empty .sales-card-badge {
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+}
+.sales-card.is-open .sales-card-badge {
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+}
+.sales-card.is-locked .sales-card-badge {
+  background: var(--color-warning-pill);
+  color: var(--color-warning-text);
+}
+.sales-card.is-finalized .sales-card-badge {
+  background: var(--color-success-pill);
+  color: var(--color-success-text);
+}
+.sales-card h3 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sales-card-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.sales-card-address svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.sales-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sales-card-chips span {
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--color-info-soft);
+  color: var(--color-info-text);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.sales-card-cart {
+  margin: 2px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+.sales-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.sales-card-wa,
+.sales-card-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sales-card-wa {
+  flex: 0 1 auto;
+  border: 1px solid var(--color-success-border);
+  background: var(--color-surface);
+  color: var(--color-success-text);
+}
+.sales-card-go {
+  flex: 1 1 auto;
+  border: 1px solid var(--color-link);
+  background: var(--color-surface);
+  color: var(--color-link);
+}
+.sales-card-go.is-primary {
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.sales-card-go:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.sales-card-wa:focus-visible,
+.sales-card-go:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-board-empty {
+  margin: 0;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+.sales-board-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.sales-board-pagination button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .sales-board {
+    border-radius: 16px;
+  }
+  .sales-board-intro p:not(.sales-board-kicker) {
+    display: none;
+  }
+  .sales-board-progress {
+    min-width: 0;
+    padding: 8px 12px;
+    text-align: right;
+  }
+  .sales-board-progress p {
+    margin-bottom: 6px;
+    font-size: 0.7rem;
+  }
+  .sales-board-progress strong {
+    display: block;
+    font-size: 1.3rem;
+  }
+  .sales-board-days [role='tab'] {
+    min-width: 92px;
+    padding: 8px 12px;
+  }
+  .sales-board-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sales-board-filters button {
+    flex: 0 0 auto;
+  }
+  /* WhatsApp becomes an icon button so the main action keeps its full label. */
+  .sales-card-wa span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sales-card-wa {
+    width: 44px;
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sales-board * {
+    transition: none;
+  }
+}
+
+/* New look (Pengaturan perusahaan → beranda baru): glass panel, numbered route, focus panel.
+   Everything below is scoped to .sales-board--glass, so switching it off leaves the board above. */
+.sales-board--glass {
+  border-color: var(--future-glass-border);
+  border-radius: var(--future-radius);
+  background: var(--future-glass);
+  box-shadow: var(--future-shadow);
+  backdrop-filter: blur(var(--future-glass-blur));
+  -webkit-backdrop-filter: blur(var(--future-glass-blur));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sales-board--glass {
+    background: var(--future-glass-strong);
+  }
+}
+.sales-board--glass .sales-board-hero {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-surface-tint) 70%, transparent),
+    color-mix(in srgb, var(--color-info-soft) 60%, transparent)
+  );
+}
+.sales-board--glass .sales-board-progress {
+  background: var(--future-glass-strong);
+}
+.sales-board--glass .sales-board-progress-bar span {
+  background: var(--tone-ok);
+}
+.sales-board--glass .sales-board-days [role='tab'][aria-selected='false'] {
+  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+}
+.sales-board--glass .sales-board-days [role='tab'].is-quiet {
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+.sales-board--glass .sales-board-days [role='tab'].is-quiet[aria-selected='true'] {
+  opacity: 1;
+}
+.sales-board--glass .sales-board-search input,
+.sales-board--glass .sales-board-filters button:not([aria-pressed='true']) {
+  background: var(--future-glass-strong);
+}
+.sales-board--glass .sales-board-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+}
+.sales-board-next {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--future-button);
+  color: var(--color-on-action);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sales-board-start {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 640px;
+  padding: 8px 0 12px;
+}
+.sales-board-start h3 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1.25rem;
+}
+.sales-board-start p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+.sales-route-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 18px;
+  align-items: start;
+}
+.sales-route {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sales-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 12px;
+}
+/* The line joining one stop to the next. */
+.sales-stop:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 46px;
+  bottom: 0;
+  left: 15px;
+  width: 2px;
+  background: var(--color-border);
+}
+.sales-stop-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+.sales-stop.is-current .sales-stop-mark {
+  border: 0;
+  background: var(--tone-info);
+  color: var(--color-on-action);
+  box-shadow: var(--future-glow);
+}
+.sales-stop.is-done .sales-stop-mark {
+  border: 0;
+  background: var(--tone-ok);
+  color: var(--color-on-action);
+}
+.sales-stop-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.sales-stop-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--future-glass-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sales-stop-pick > :not(.sales-stop-badge) {
+  grid-column: 1;
+}
+.sales-stop-pick[aria-pressed='true'] {
+  border-color: var(--color-link);
+  background: var(--future-glass-strong);
+  box-shadow: var(--future-shadow);
+}
+.sales-stop-pick:focus-visible,
+.sales-route-go:focus-visible,
+.sales-focus-wa:focus-visible,
+.sales-board-next:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-stop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.sales-stop-head strong {
+  color: var(--color-text-strong);
+  font-size: 1rem;
+}
+.sales-stop.is-done .sales-stop-head strong {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}
+.sales-stop-head small {
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+}
+.sales-stop-line {
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+.sales-stop-badge {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tone-warn-soft);
+  color: var(--tone-warn-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sales-stop.is-open .sales-stop-badge,
+.sales-stop.is-current .sales-stop-badge {
+  background: var(--color-info-soft);
+  color: var(--color-link);
+}
+.sales-stop.is-done .sales-stop-badge {
+  background: var(--tone-ok-soft);
+  color: var(--tone-ok-text);
+}
+/* Per-stop actions are for phones, where the focus panel is far above the stop. */
+.sales-stop-actions {
+  display: none;
+}
+.sales-route-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--future-glass-strong);
+  color: var(--color-text-strong);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sales-route-go.is-primary {
+  border: 0;
+  background: var(--future-button);
+  color: var(--color-on-action);
+  box-shadow: var(--future-glow);
+}
+.sales-route-go:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.sales-focus {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--future-glass-border);
+  border-radius: 20px;
+  background: var(--future-glass-strong);
+  box-shadow: var(--future-shadow);
+}
+.sales-focus h3 {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 1.35rem;
+}
+.sales-focus-label {
+  margin: 0;
+  color: var(--color-link);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sales-focus-label.is-current {
+  color: var(--tone-warn-text);
+}
+.sales-focus-label.is-locked,
+.sales-focus-label.is-finalized {
+  color: var(--tone-ok-text);
+}
+.sales-focus-meta {
+  margin: -6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+.sales-focus-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.sales-focus-facts span {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-surface-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sales-focus-facts small {
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.sales-focus-cart {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--tone-warn-soft);
+  color: var(--color-text-strong);
+  font-weight: 700;
+}
+.sales-focus-cart.is-open {
+  background: var(--color-info-soft);
+}
+.sales-focus-cart.is-locked,
+.sales-focus-cart.is-finalized {
+  background: var(--tone-ok-soft);
+}
+.sales-focus-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--color-success-border, var(--color-border));
+  border-radius: 12px;
+  background: var(--tone-ok-soft);
+  color: var(--tone-ok-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 800px) {
+  .sales-route-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Phones: the focus panel ("Sekarang") comes first, the route below it. */
+  .sales-focus {
+    position: static;
+    order: -1;
+  }
+  .sales-stop-actions {
+    display: flex;
+  }
+  .sales-stop-actions .sales-route-go {
+    flex: 1;
+    min-height: 44px;
+  }
+  .sales-stop.is-current .sales-stop-actions {
+    display: none;
+  }
+  /* The focus panel above already shows the full address; keep each stop short. */
+  .sales-stop-address {
+    display: none;
+  }
+  .sales-board--glass .sales-board-register {
+    white-space: nowrap;
+  }
+}

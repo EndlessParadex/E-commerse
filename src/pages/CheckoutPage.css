@@ -605,3 +605,28 @@
   margin-left: auto;
   white-space: nowrap;
 }
+/* Phones also show the shop's bottom navigation (z-index 600, 65 px tall): keep the order
+   bar above it, as on the product page, instead of hidden behind it. */
+@media (max-width: 600px) {
+  body:has(.mobile-bottom-navigation) .checkout-action-bar {
+    bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 12px;
+  }
+}
+.checkout-legacy-address,
+.checkout-hint {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.checkout-legacy-address {
+  color: var(--color-warning-text, #92400e);
+}
+.checkout-item-free {
+  color: var(--color-success-text, #166534);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.checkout-free-total strong {
+  color: var(--color-success-text, #166534);
+}

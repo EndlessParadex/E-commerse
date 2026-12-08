@@ -309,7 +309,8 @@ test('unconfigured email stores an unverified account without pretending deliver
     assert.equal((await request(app, 'GET', '/api/auth/features')).body.emailReady, false);
     const response = await request(app, 'POST', '/api/auth/register', {
       name: 'Fixture New',
-      address: 'Alamat fixture lengkap',
+      street: 'Alamat fixture lengkap',
+      villageCode: '19.02.01.1001',
       email: 'new@fixture.test',
       phone: '081234560010',
       password,
@@ -325,7 +326,12 @@ test('unconfigured email stores an unverified account without pretending deliver
 test('registration is generic; verification requires ownership token and password; reset is single-use and revokes sessions', async () => {
   const { app, sent } = await fixture();
   try {
-    const fields = { name: 'Pendaftar fixture', address: 'Alamat fixture lengkap', password };
+    const fields = {
+      name: 'Pendaftar fixture',
+      street: 'Alamat fixture lengkap',
+      villageCode: '19.02.01.1001',
+      password,
+    };
     const known = await request(app, 'POST', '/api/auth/register', {
       ...fields,
       email: alice.id + '@fixture.test',
@@ -448,7 +454,12 @@ test('independent customers behind a trusted proxy have independent registration
     authLimits: { registrationIp: 1 },
   });
   try {
-    const fields = { name: 'Fixture customer', address: 'Alamat pengujian lengkap', password };
+    const fields = {
+      name: 'Fixture customer',
+      street: 'Alamat pengujian lengkap',
+      villageCode: '19.02.01.1001',
+      password,
+    };
     for (const [ip, email] of [
       ['198.51.100.1', 'one@fixture.test'],
       ['198.51.100.2', 'two@fixture.test'],
@@ -488,7 +499,8 @@ test('registration retains the original password; repeat registration cannot ove
   try {
     const fields = {
       name: 'Recipient',
-      address: 'Alamat penerima lengkap',
+      street: 'Alamat penerima lengkap',
+      villageCode: '19.02.01.1001',
       email: 'recipient@fixture.test',
       phone: '081234560013',
       password: 'registration-original-password',
@@ -618,7 +630,7 @@ test('existing verification requires current password; reset tokens reject wrong
   }
 });
 
-test('password settings require admin access and reject forged roles without changing buyer credentials or sessions', async () => {
+test('every account may change its own password; forged role or user id fields change nothing else', async () => {
   const { app } = await fixture();
   try {
     const body = {
@@ -627,33 +639,29 @@ test('password settings require admin access and reject forged roles without cha
       role: 'admin',
       userId: admin.id,
     };
+    const adminBefore = app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(admin.id);
     const before = app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(alice.id);
     assert.equal((await request(app, 'POST', '/api/auth/change-password', body)).status, 401);
-    const blocked = await request(app, 'POST', '/api/auth/change-password', body, alice);
-    assert.equal(blocked.status, 403);
-    assert.match(blocked.body.errors.form, /hanya tersedia untuk admin/);
-    assert.equal((await request(app, 'POST', '/api/auth/change-password', {}, alice)).status, 403);
-    await assert.rejects(
-      app.identity.changePassword(
-        { ...alice, role: 'admin' },
-        password,
-        body.password,
-        '192.0.2.1',
-      ),
-      (error) => error.status === 403,
-    );
-    assert.equal(
+    assert.equal((await request(app, 'POST', '/api/auth/change-password', {}, alice)).status, 422);
+    const changed = await request(app, 'POST', '/api/auth/change-password', body, alice);
+    assert.equal(changed.status, 200);
+    assert.notEqual(
       app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(alice.id).password_hash,
       before.password_hash,
     );
-    assert.equal((await request(app, 'GET', '/api/auth/me', undefined, alice)).status, 200);
+    assert.equal(
+      app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(admin.id).password_hash,
+      adminBefore.password_hash,
+    );
+    assert.equal(app.db.prepare('SELECT role FROM users WHERE id=?').get(alice.id).role, 'user');
+    assert.equal((await request(app, 'GET', '/api/auth/me', undefined, alice)).status, 401);
     assert.equal((await request(app, 'GET', '/api/auth/me', undefined, admin)).status, 200);
   } finally {
     app.db.close();
   }
 });
 
-test('revoking admin access during a password change prevents the write and leaves sessions intact', async () => {
+test('a password changed elsewhere during a password change prevents the write and leaves sessions intact', async () => {
   let entered, release;
   const started = new Promise((resolve) => (entered = resolve)),
     gate = new Promise((resolve) => (release = resolve));
@@ -666,7 +674,6 @@ test('revoking admin access during a password change prevents the write and leav
   });
   let pending;
   try {
-    const before = app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(admin.id);
     pending = request(
       app,
       'POST',
@@ -675,12 +682,13 @@ test('revoking admin access during a password change prevents the write and leav
       admin,
     );
     await started;
-    app.db.prepare("UPDATE users SET role='user' WHERE id=?").run(admin.id);
+    const elsewhere = await hashPassword('changed-elsewhere-2026');
+    app.db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(elsewhere, admin.id);
     release();
-    assert.equal((await pending).status, 403);
+    assert.equal((await pending).status, 409);
     assert.equal(
       app.db.prepare('SELECT password_hash FROM users WHERE id=?').get(admin.id).password_hash,
-      before.password_hash,
+      elsewhere,
     );
     assert.equal((await request(app, 'GET', '/api/auth/me', undefined, admin)).status, 200);
   } finally {
@@ -816,7 +824,11 @@ test('public stock can hide exact counts and publish coarse sales; materialized 
       courier: 'Fixture',
       trackingNumber: 'TEST-001',
     });
-    app.workflow.update(admin, current.id, { action: 'complete', revision: current.revision });
+    app.workflow.update(admin, current.id, {
+      action: 'complete',
+      revision: current.revision,
+      received: current.total,
+    });
     const settings = app.company.snapshot();
     app.company.save({
       ...settings,
@@ -825,6 +837,8 @@ test('public stock can hide exact counts and publish coarse sales; materialized 
     let response = (await request(app, 'GET', '/api/inventory')).body;
     assert.deepEqual(response.stock[key], { revision: 1, inStock: true });
     assert.equal(response.publishedSales['snack-pedas'], 10);
+    // Groups with fewer than 10 completed units are not published at all.
+    assert.ok(Object.values(response.publishedSales).every((units) => units >= 10));
     assert.equal(response.skuAvailability['snack-pedas'], true);
     const before = app.workflow.stock().stock[key];
     app.db.close();

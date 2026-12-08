@@ -51,7 +51,6 @@ test('informasi produk: deskripsi panjang dapat dibuka, tab memakai keyboard dan
       packages: [product],
       supplier,
       description,
-      companyProfile: { shortName: 'Toko Uji' },
     };
     await act(async () => root.render(createElement(ProductInformation, props)));
     const expand = container.querySelector('[aria-controls="product-description-text"]');
@@ -93,10 +92,9 @@ test('informasi produk: deskripsi panjang dapat dibuka, tab memakai keyboard dan
     assert.equal(container.querySelector('.detail-meta-size').textContent, '62g');
     assert.equal(container.querySelector('.detail-meta-packaging').textContent, '1 pack');
     assert.match(container.querySelector('.detail-supplier-summary').textContent, /PT Contoh/);
-    assert.match(
-      container.querySelector('.detail-information-delivery').textContent,
-      /saat checkout/,
-    );
+    // The delivery note and the two benefit lines were removed from the product page.
+    assert.ok(!container.querySelector('.detail-information-delivery'));
+    assert.doesNotMatch(container.textContent, /Belanja lebih tenang/);
     await act(async () =>
       specs.dispatchEvent(
         new dom.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),

@@ -235,7 +235,11 @@ test('COD confirmation: admin-only, expires once, confirmed/shipped orders survi
     time += 86400000;
     app.workflow.tick();
     assert.equal(app.workflow.get(bob, shipped.id).status, 'shipped');
-    app.workflow.update(admin, shipped.id, { action: 'complete', revision: 3 });
+    app.workflow.update(admin, shipped.id, {
+      action: 'complete',
+      revision: 3,
+      received: shipped.total,
+    });
     assert.equal(app.workflow.stock().stock[key].soldUnits, 1);
   } finally {
     app.db.close();
@@ -539,7 +543,8 @@ test('failed-login limits persist on the same source; registration throttling do
     );
     const fields = {
       name: 'New User',
-      address: 'Alamat lengkap pengujian',
+      street: 'Alamat lengkap pengujian',
+      villageCode: '19.02.01.1001',
       password: 'strong-password',
     };
     for (const email of ['first@test.id', 'second@test.id'])

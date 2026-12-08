@@ -552,6 +552,13 @@ export default function AdminCartProcessing({ shared }) {
                                 {item.quantity} × {rupiah(item.current.price)} ={' '}
                                 <strong>{rupiah(item.total)}</strong>
                               </p>
+                              {item.freeQuantity > 0 && (
+                                <p className="admin-cart-free">
+                                  🎁 + {item.freeQuantity}{' '}
+                                  {item.current.packaging?.packagingType || 'kemasan'} gratis ·{' '}
+                                  {item.promotion?.label}. Ikut dikemas dan memotong stok.
+                                </p>
+                              )}
                               {item.changed && (
                                 <p className="shop-warning">
                                   Harga atau informasi berubah. Isian sebelumnya: {item.name},{' '}
@@ -562,9 +569,9 @@ export default function AdminCartProcessing({ shared }) {
                               {/* Only a shortage needs attention; enough stock is the normal case. */}
                               {!stock?.sufficient && (
                                 <p className="shop-warning">
-                                  Stok kurang: perlu {stock?.required.toLocaleString('id-ID')}{' '}
-                                  satuan, tersedia {stock?.available.toLocaleString('id-ID')}{' '}
-                                  satuan.
+                                  {stock?.available === 0
+                                    ? 'Barang ini ditandai kosong. Ubah jumlahnya atau hapus dari pesanan.'
+                                    : `Stok kurang: perlu ${stock?.required.toLocaleString('id-ID')} satuan, tersedia ${stock?.available.toLocaleString('id-ID')} satuan.`}
                                 </p>
                               )}
                             </>

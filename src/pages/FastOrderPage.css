@@ -57,15 +57,6 @@
   font-weight: 400;
   font-size: 0.95rem;
 }
-.bam-fast-intro {
-  margin: 12px 0 16px;
-  color: var(--color-text-secondary);
-  font-size: 0.8rem;
-}
-.bam-fast-sync {
-  color: var(--color-link);
-  margin-block: 12px;
-}
 .bam-fast-results {
   display: grid;
   gap: 8px;
@@ -217,27 +208,20 @@
 }
 .bam-fast-actionbar > a {
   min-height: 46px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   border-radius: 10px;
   text-decoration: none;
   font-size: 0.83rem;
   font-weight: 800;
   padding: 10px 14px;
 }
-.bam-fast-wa {
-  background: #148044;
-  color: white;
-}
 .bam-fast-cart-link {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   color: white;
   background: var(--color-action);
-}
-.bam-fast-actionbar > small {
-  width: 100%;
-  font-size: 0.69rem;
-  color: var(--color-text-secondary);
 }
 @media (max-width: 740px) {
   .bam-fast-order {
@@ -265,14 +249,207 @@
     z-index: 590;
   }
   .bam-fast-actionbar > a {
-    flex: 1 1 0;
+    flex: 1 1 100%;
     min-width: 0;
-    padding-inline: 8px;
+    padding-inline: 14px;
   }
   .bam-fast-head {
     gap: 10px;
   }
   .bam-fast-head p {
     font-size: 0.75rem;
+  }
+}
+
+/* Field layout (Sales on a phone): store in one line, search and PT / brand boxes stay on top
+   while scrolling, save state in the bottom bar. */
+.bam-fast-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bam-fast-head > div {
+  min-width: 0;
+}
+.bam-fast-head h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bam-fast-head p {
+  margin: 0;
+}
+.bam-fast-tools {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: grid;
+  gap: 8px;
+  margin: 0 -4px;
+  padding: 8px 4px 10px;
+  background: var(--color-page, var(--color-surface-soft));
+}
+.bam-fast-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.bam-fast-filter {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.bam-fast-filter span {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  color: var(--color-text-secondary);
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.bam-fast-filter select {
+  width: 100%;
+  height: 52px;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 20px 30px 6px 12px;
+  border: 1.5px solid var(--color-input-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.bam-fast-filter.is-set select {
+  border-color: var(--color-action);
+  background: var(--color-info-soft);
+}
+.bam-fast-filter select:disabled {
+  opacity: 0.55;
+}
+.bam-fast-filter select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.bam-fast-brand {
+  color: var(--color-text-secondary);
+  font-size: 0.66rem !important;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.bam-fast-empty {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.bam-fast-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+}
+.bam-fast-status > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-success-text, #155f3a);
+  font-weight: 750;
+}
+.bam-fast-actionbar.is-warning {
+  border-color: #d97706;
+  background: #fffbeb;
+}
+.bam-fast-actionbar.is-warning .bam-fast-status > span:first-child {
+  color: #92400e;
+}
+.bam-fast-retry {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #b45309;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .bam-fast-head {
+    margin-block: 6px 2px;
+  }
+  .bam-fast-head h1 {
+    font-size: 1.05rem;
+    margin: 0;
+  }
+  .bam-fast-kicker {
+    font-size: 0.6rem;
+  }
+  .bam-fast-change-store {
+    min-height: 38px;
+    padding: 6px 14px;
+  }
+  .bam-fast-result-count {
+    margin: 4px 0;
+  }
+  /* Dense rows: about five products per screen. */
+  .bam-fast-results {
+    gap: 6px;
+  }
+  .bam-fast-row {
+    gap: 8px;
+    padding: 10px;
+  }
+  .bam-fast-product .bam-product-media {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+  .bam-fast-product h2 {
+    font-size: 0.86rem;
+    margin: 0;
+  }
+  .bam-fast-packages {
+    gap: 6px;
+  }
+  .bam-fast-variant {
+    flex-basis: 100%;
+    padding: 4px 4px 4px 10px;
+  }
+  .bam-fast-stepper button,
+  .bam-fast-stepper input {
+    min-height: 38px;
+    height: 38px;
+  }
+}
+
+.bam-fast-product h2 span {
+  display: inline;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.bam-fast-row.is-in-cart {
+  box-shadow:
+    inset 3px 0 0 var(--color-action),
+    0 1px 5px rgb(22 50 84 / 7%);
+}
+@media (max-width: 600px) {
+  .bam-fast-product small {
+    display: none;
   }
 }

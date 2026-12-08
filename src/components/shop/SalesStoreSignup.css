@@ -1,0 +1,150 @@
+/* Sales store signup: theme tokens only, one column, large touch targets for use on a phone. */
+.sales-signup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+.sales-signup-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sales-signup-kicker {
+  margin: 0;
+  color: var(--color-link);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.sales-signup h2 {
+  margin: 4px 0 6px;
+  color: var(--color-text-strong);
+  font-size: clamp(1.3rem, 3vw, 1.7rem);
+}
+.sales-signup-heading p:last-child,
+.sales-signup.is-done p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+.sales-signup form {
+  display: grid;
+  gap: 16px;
+}
+.sales-signup fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+.sales-signup legend {
+  padding: 0 6px;
+  color: var(--color-text-strong);
+  font-weight: 800;
+}
+.sales-signup fieldset.is-owner-password {
+  background: var(--color-surface-soft);
+}
+.sales-signup fieldset.is-sales-confirm {
+  border-color: var(--color-border-info-strong);
+  background: var(--color-surface-tint);
+}
+.signup-field {
+  display: grid;
+  gap: 6px;
+}
+.signup-field label {
+  color: var(--color-text-strong);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.signup-field input,
+.signup-field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.signup-field input:focus-visible,
+.signup-field select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+.signup-field input[aria-invalid='true'] {
+  border-color: var(--color-danger-bright, var(--color-danger-text));
+}
+.signup-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+.signup-error {
+  margin: 0;
+  color: var(--color-danger-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.signup-error.is-form {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-danger-soft);
+}
+.sales-signup-primary,
+.sales-signup-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.sales-signup-primary {
+  border: 1px solid var(--color-link);
+  background: var(--color-link);
+  color: var(--color-surface);
+}
+.sales-signup-primary:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.sales-signup-secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.sales-signup-primary:focus-visible,
+.sales-signup-secondary:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sales-signup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .sales-signup {
+    border-radius: 16px;
+  }
+  .sales-signup form > .sales-signup-primary {
+    width: 100%;
+  }
+}

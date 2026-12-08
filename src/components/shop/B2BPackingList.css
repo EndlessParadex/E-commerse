@@ -41,79 +41,226 @@
   border: 1px solid var(--color-border);
   border-radius: 10px;
 }
+.b2b-print-button {
+  min-height: 44px;
+  padding: 0 18px;
+}
+/* The goods document is plain black on white so it prints the same on any printer. */
 .b2b-packing-list {
   color: #000;
   background: #fff;
-  padding: 20px;
-  min-width: 520px;
+  padding: 24px;
   font:
-    14px/1.5 Arial,
+    13px/1.45 Arial,
     sans-serif;
 }
-.b2b-packing-list header {
-  display: block;
-  margin-bottom: 16px;
-}
-.b2b-packing-list h2 {
-  font-size: 20px;
+.b2b-packing-list :is(h2, h3, p, strong, small, span) {
   color: #000;
-  margin: 0 0 6px;
-  overflow-wrap: anywhere;
 }
 .b2b-packing-list p {
-  color: #000;
   margin: 0;
   font-size: inherit;
 }
-.b2b-packing-list table {
+.b2b-doc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #000;
+}
+.b2b-doc-seller {
+  display: grid;
+  gap: 2px;
+  max-width: 60%;
+}
+.b2b-doc-brand {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.b2b-doc-title {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+  text-align: right;
+}
+.b2b-doc-title > span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.b2b-packing-list h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+.b2b-doc-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0;
+}
+.b2b-doc-parties section {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #000;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.b2b-packing-list h3 {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.b2b-doc-store {
+  font-size: 15px;
+}
+.b2b-doc-items {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-.b2b-packing-list :is(th, td) {
-  border: 1px solid #000;
-  padding: 8px 5px;
-  color: #000;
-  background: #fff;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.b2b-col-number {
+  width: 36px;
 }
-.b2b-packing-list :is(th, td):first-child {
-  width: 50%;
+.b2b-col-pack {
+  width: 18%;
+}
+.b2b-col-qty {
+  width: 14%;
+}
+.b2b-col-units {
+  width: 14%;
+}
+.b2b-doc-items :is(th, td) {
+  padding: 7px 6px;
+  border-bottom: 1px solid #000;
   text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.b2b-packing-list small {
-  display: block;
-  font: inherit;
-  font-size: 0.85em;
+.b2b-doc-items thead th {
+  border-top: 2px solid #000;
+  border-bottom: 2px solid #000;
+  font-size: 11px;
 }
-.b2b-packing-list .b2b-packing-count {
-  margin-top: 12px;
+.b2b-doc-number {
+  text-align: center !important;
+}
+.b2b-doc-product strong {
+  display: block;
+}
+.b2b-doc-items small {
+  display: block;
+  font-size: 11px;
+}
+.b2b-doc-maker {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.b2b-doc-qty {
+  font-weight: 700;
+}
+.b2b-doc-total {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 360px);
+  margin: 12px 0 0 auto;
+  padding-top: 8px;
+  border-top: 2px solid #000;
+}
+.b2b-doc-total p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.b2b-doc-total strong {
+  text-align: right;
+}
+.b2b-doc-note {
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px dashed #000;
 }
 .b2b-packing-list.is-dot-matrix {
   font-family: 'Courier New', monospace;
 }
-.b2b-packing-list.is-dot-matrix :is(th, td) {
-  border-width: 1px 0;
-  padding: 5px 3px;
+.b2b-packing-list.is-dot-matrix .b2b-doc-parties section {
+  border-style: dashed;
+  border-radius: 0;
+}
+.b2b-packing-list.is-dot-matrix .b2b-doc-items :is(th, td) {
+  border-bottom-style: dashed;
+}
+/* Phone screens: each line becomes a small card instead of a squeezed table. */
+@media screen and (max-width: 640px) {
+  .b2b-packing-list {
+    padding: 16px;
+  }
+  .b2b-doc-head,
+  .b2b-doc-parties {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .b2b-doc-seller {
+    max-width: none;
+  }
+  .b2b-doc-title {
+    justify-items: start;
+    text-align: left;
+  }
+  .b2b-doc-items,
+  .b2b-doc-items tbody {
+    display: block;
+  }
+  .b2b-doc-items colgroup,
+  .b2b-doc-items thead {
+    display: none;
+  }
+  .b2b-doc-items tr {
+    display: grid;
+    grid-template-columns: 28px 1fr 1fr;
+    gap: 2px 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid #000;
+  }
+  .b2b-doc-items td {
+    padding: 0;
+    border: 0;
+  }
+  .b2b-doc-number {
+    grid-row: span 3;
+  }
+  .b2b-doc-product {
+    grid-column: 2 / -1;
+  }
+  .b2b-doc-items td[data-label]::before {
+    content: attr(data-label) ': ';
+    font-weight: 400;
+  }
+  .b2b-doc-items td[data-label='Isi total'] {
+    grid-column: 2 / -1;
+  }
 }
 @media print {
   .b2b-print-root .b2b-packing-list {
-    min-width: 0;
     width: 100%;
     padding: 0;
-    font-size: 10pt;
+    font-size: 9.5pt;
     box-shadow: none;
   }
-  .b2b-print-root .b2b-packing-list.is-dot-matrix {
-    font-size: 10pt;
+  .b2b-print-root .b2b-doc-items :is(th, td) {
+    padding: 1.4mm 1.5mm;
+  }
+  .b2b-print-root .b2b-doc-parties {
+    margin: 3mm 0;
   }
   .b2b-print-root thead {
     display: table-header-group;
-  }
-  .b2b-print-root tfoot {
-    display: table-row-group;
   }
   .b2b-print-root tr {
     break-inside: avoid;

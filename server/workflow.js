@@ -9,6 +9,8 @@ import { normalizeWhatsApp } from '../src/state/whatsappModel.js';
 import { withNotificationEvent } from '../src/state/orderNotifications.js';
 import { normalizeReservationPolicy } from './securityPolicy.js';
 import { MAX_ITEM_QUANTITY } from '../src/data/orderLimits.js';
+import { freeQuantity, promotionLabel } from '../src/data/promotions.js';
+import { receivedError, settleCOD } from '../src/data/codSettlement.js';
 
 const fail = (message, status = 422, code = 'validation_error') => {
   throw new CatalogError(message, status, code);
@@ -21,6 +23,12 @@ const text = (value, min, max, label) => {
   return value.trim();
 };
 const copy = (value) => JSON.parse(JSON.stringify(value));
+// "Status" stock mode (Pengaturan perusahaan): the store does not count stock. Each product size
+// is either available, stored as this many units so orders never run it down, or marked empty
+// (0). Reservations and history keep working unchanged underneath.
+export const STATUS_STOCK_UNITS = 1_000_000_000;
+export const stockModeOf = (profile) => (profile?.stockMode === 'status' ? 'status' : 'count');
+
 export class WorkflowRepository {
   constructor(db, catalog, company, now = () => Date.now(), policy = {}, messages = null) {
     this.db = db;
@@ -41,6 +49,21 @@ export class WorkflowRepository {
     db.exec(
       'CREATE TABLE IF NOT EXISTS inventory_stats (stock_key TEXT PRIMARY KEY REFERENCES inventory(stock_key), sold_units INTEGER NOT NULL DEFAULT 0 CHECK(sold_units>=0), reserved_units INTEGER NOT NULL DEFAULT 0 CHECK(reserved_units>=0)); CREATE TABLE IF NOT EXISTS workflow_v30_migrations (id INTEGER PRIMARY KEY CHECK(id=1))',
     );
+    // Money actually received for an order. Rows are only ever added: a mistake is fixed with a
+    // correction row, so the history of who recorded what, and when, stays intact.
+    db.exec(`CREATE TABLE IF NOT EXISTS order_payments (
+        id INTEGER PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id),
+        kind TEXT NOT NULL CHECK(kind IN ('cod_received','debt_payment','correction')),
+        amount INTEGER NOT NULL CHECK(amount<>0),
+        note TEXT,
+        recorded_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS order_payments_order ON order_payments(order_id,id);
+      CREATE TRIGGER IF NOT EXISTS order_payments_no_update BEFORE UPDATE ON order_payments
+        BEGIN SELECT RAISE(ABORT,'order_payments is append-only'); END;
+      CREATE TRIGGER IF NOT EXISTS order_payments_no_delete BEFORE DELETE ON order_payments
+        BEGIN SELECT RAISE(ABORT,'order_payments is append-only'); END;`);
     this.transaction(() => {
       const first = !db.prepare('SELECT id FROM workflow_meta WHERE id=1').get();
       this.ensureInventory(first && company.snapshot().mode === 'demo' ? 120 : 0);
@@ -68,7 +91,35 @@ export class WorkflowRepository {
         draft.variants.map((variant) => ({ draft, variant, key: keyOf(draft.groupId, variant) })),
       );
   }
+  stockMode() {
+    return stockModeOf(this.company?.snapshot().profile);
+  }
+  /**
+   * Switch between counted stock and "available / empty" only. Switching to status makes every
+   * size available (the store said it does not count stock); switching back to counting starts
+   * every size at 0 so real counts are entered before anything is sold.
+   */
+  applyStockMode(mode, actor) {
+    this.transaction(() => {
+      this.ensureInventory();
+      const rows = this.db.prepare('SELECT stock_key,available FROM inventory').all();
+      for (const row of rows) {
+        const next =
+          mode === 'status'
+            ? STATUS_STOCK_UNITS
+            : row.available >= STATUS_STOCK_UNITS / 2
+              ? 0
+              : row.available;
+        if (next === row.available) continue;
+        this.db
+          .prepare('UPDATE inventory SET available=?,revision=revision+1 WHERE stock_key=?')
+          .run(next, row.stock_key);
+        this.event(row.stock_key, next - row.available, 'stock_mode_' + mode, actor?.id || null);
+      }
+    });
+  }
   ensureInventory(initial = 0) {
+    if (this.stockMode() === 'status') initial = STATUS_STOCK_UNITS;
     const insert = this.db.prepare(
       'INSERT OR IGNORE INTO inventory(stock_key,available) VALUES(?,?)',
     );
@@ -85,6 +136,13 @@ export class WorkflowRepository {
       )
       .run(key, actor, order, action, delta, row.available, this.now());
   }
+  recordPayment(orderId, kind, amount, actor, time, note = null) {
+    this.db
+      .prepare(
+        'INSERT INTO order_payments(order_id,kind,amount,note,recorded_by,created_at) VALUES(?,?,?,?,?,?)',
+      )
+      .run(orderId, kind, amount, note, actor, time);
+  }
   writeOrder(order) {
     this.db
       .prepare('UPDATE orders SET status=?,revision=?,data=? WHERE id=?')
@@ -92,11 +150,19 @@ export class WorkflowRepository {
   }
   release(order, action, actor) {
     if (order.inventoryReleased || order.inventoryReserved === false) return;
+    const status = this.stockMode() === 'status';
     for (const row of order.inventory) {
+      // In status mode a size the store marked empty stays empty when an order is cancelled.
+      const back =
+        status &&
+        this.db.prepare('SELECT available FROM inventory WHERE stock_key=?').get(row.key)
+          ?.available === 0
+          ? 0
+          : row.units;
       this.db
         .prepare('UPDATE inventory SET available=available+?,revision=revision+1 WHERE stock_key=?')
-        .run(row.units, row.key);
-      this.event(row.key, row.units, action, actor, order.id);
+        .run(back, row.key);
+      this.event(row.key, back, action, actor, order.id);
       if (!this.metricsRebuilding) this.adjustStats(row.key, -row.units, 0);
     }
     order.inventoryReleased = true;
@@ -216,6 +282,7 @@ export class WorkflowRepository {
           .map((row) => [row.stock_key, row]),
       );
       const profile = this.company.snapshot().profile;
+      const status = stockModeOf(profile) === 'status';
       for (const entry of this.catalogItems()) {
         const row = rows.get(entry.key);
         if (!row) throw new Error('Missing inventory row');
@@ -224,12 +291,12 @@ export class WorkflowRepository {
         result[entry.key] = publicRead
           ? {
               revision: row.revision,
-              ...(profile.showExactStock === false
+              ...(status || profile.showExactStock === false
                 ? { inStock: row.available > 0 }
                 : { available: row.available }),
             }
           : {
-              available: row.available,
+              ...(status ? { inStock: row.available > 0 } : { available: row.available }),
               revision: row.revision,
               soldUnits: row.sold_units || 0,
               reservedUnits: row.reserved_units || 0,
@@ -243,16 +310,25 @@ export class WorkflowRepository {
             const group = stockKey.slice(0, stockKey.indexOf(':'));
             if (groups.has(group)) groups.set(group, groups.get(group) + (row.sold_units || 0));
           }
+          // A low count ("0" or "1+ terjual") reads as "nobody buys this"; publish from 10 up.
           for (const [group, units] of groups)
-            publishedSales[group] =
-              units === 0 ? 0 : units < 10 ? 1 : 10 ** Math.floor(Math.log10(units));
+            if (units >= 10) publishedSales[group] = 10 ** Math.floor(Math.log10(units));
         }
-        return { version: 1, stock: result, skuAvailability, publishedSales };
+        return {
+          version: 1,
+          stockMode: status ? 'status' : 'count',
+          stock: result,
+          skuAvailability,
+          publishedSales,
+        };
       }
       return {
         version: 1,
+        stockMode: status ? 'status' : 'count',
         stock: result,
+        ...(status ? { skuAvailability } : {}),
         canImportPreview:
+          !status &&
           !this.db.prepare('SELECT id FROM workflow_migrations WHERE id=1').get() &&
           !this.db.prepare('SELECT id FROM orders LIMIT 1').get() &&
           !this.db.prepare('SELECT stock_key FROM inventory WHERE revision>0 LIMIT 1').get(),
@@ -277,7 +353,9 @@ export class WorkflowRepository {
           .run(row.units, row.key, row.units).changes
       )
         fail(
-          'Stok tidak cukup untuk menyetujui pesanan. Periksa persediaan dan hubungi pelanggan.',
+          this.stockMode() === 'status'
+            ? 'Ada barang yang ditandai kosong. Ubah pesanan atau tandai barangnya tersedia.'
+            : 'Stok tidak cukup untuk menyetujui pesanan. Periksa persediaan dan hubungi pelanggan.',
           409,
           'insufficient_stock',
         );
@@ -320,6 +398,16 @@ export class WorkflowRepository {
   }
   setStock(user, body) {
     if (user.role !== 'admin') fail('Hanya admin yang dapat mengubah stok.', 403, 'forbidden');
+    const status = this.stockMode() === 'status';
+    if (status !== (typeof body?.inStock === 'boolean'))
+      fail(
+        status
+          ? 'Stok tidak dihitung. Tandai barang tersedia atau kosong.'
+          : 'Stok dihitung. Isi jumlah stok.',
+        409,
+        'stock_mode_changed',
+      );
+    if (status) body = { ...body, available: body.inStock ? STATUS_STOCK_UNITS : 0 };
     if (
       typeof body?.key !== 'string' ||
       !Number.isSafeInteger(body.available) ||
@@ -353,6 +441,8 @@ export class WorkflowRepository {
   }
   importStock(user, body) {
     if (user.role !== 'admin') fail('Akses admin diperlukan.', 403, 'forbidden');
+    if (this.stockMode() === 'status')
+      fail('Stok tidak dihitung, jadi tidak ada stok untuk diimpor.', 409, 'stock_mode_changed');
     if (!Array.isArray(body?.rows) || !body.rows.length || body.rows.length > 5000)
       fail('Daftar stok impor tidak valid.');
     this.transaction(() => {
@@ -448,6 +538,18 @@ export class WorkflowRepository {
   }
   saveImage(image) {
     if (!image) return '';
+    // A catalog photo: copy it so the order keeps its photo even if the catalog changes.
+    const stored = /^\/api\/catalog\/photos\/([a-f0-9]{64})\.(?:jpg|png|webp)$/.exec(image);
+    if (stored) {
+      const asset = this.db
+        .prepare('SELECT content_type,bytes FROM catalog_photos WHERE hash=?')
+        .get(stored[1]);
+      if (!asset) return '';
+      this.db
+        .prepare('INSERT OR IGNORE INTO order_images VALUES(?,?,?)')
+        .run(stored[1], asset.content_type, asset.bytes);
+      return stored[1];
+    }
     const match = image.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
     if (!match) return '';
     const bytes = Buffer.from(match[2], 'base64');
@@ -520,6 +622,56 @@ export class WorkflowRepository {
       total,
     };
   }
+  /**
+   * "Beli X gratis Y": adds `freeQuantity` and `promotion` to each paid line that earns free
+   * units, and reserves those units too. Free units are limited by the stock left after the
+   * paid units ("selama stok tersedia"). When the cart said how many it expected free and the
+   * answer differs (the promotion ended, or stock ran out), the order stops so the buyer sees
+   * it before paying. Prices and totals do not change: free units cost Rp 0.
+   */
+  applyPromotions(items, allocations, requested = []) {
+    const running = this.promotions?.running() || [];
+    const keys = new Map(
+      this.catalogItems().map((entry) => [
+        entry.variant.id,
+        { key: entry.key, variant: entry.variant },
+      ]),
+    );
+    for (const item of items) {
+      const promotion = running.find((entry) => entry.variantId === item.id);
+      const found = keys.get(item.id);
+      let free = found ? freeQuantity(promotion, item.quantity) : 0;
+      if (free) {
+        const units = packagingValues(found.variant).unitsPerPackage;
+        const available =
+          this.db.prepare('SELECT available FROM inventory WHERE stock_key=?').get(found.key)
+            ?.available || 0;
+        const left = available - (allocations.get(found.key) || 0);
+        free = Math.max(0, Math.min(free, Math.floor(left / units)));
+        if (free) allocations.set(found.key, (allocations.get(found.key) || 0) + free * units);
+      }
+      const expected = requested.find((row) => row.id === item.id)?.expectedFree;
+      if (expected !== undefined && expected !== free)
+        fail(
+          free > expected
+            ? 'Ada barang gratis promo baru untuk pesanan ini. Periksa keranjang lalu pesan lagi.'
+            : 'Promo atau stok barang gratis berubah. Periksa keranjang lalu pesan lagi.',
+          409,
+          'promotion_changed',
+        );
+      if (free) {
+        item.freeQuantity = free;
+        item.promotion = {
+          id: promotion.id,
+          label: promotionLabel(promotion),
+          buy: promotion.buy,
+          free: promotion.free,
+          maxFree: promotion.maxFree,
+        };
+      }
+    }
+    return items;
+  }
   snapshotItems(requested) {
     const catalog = this.catalogItems();
     const allocations = new Map();
@@ -571,7 +723,11 @@ export class WorkflowRepository {
     if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(requestKey))
       fail('Nomor permintaan tidak valid.');
     const recipient = text(body.recipient, 2, 100, 'Nama penerima');
-    const address = text(body.address, 10, 500, 'Alamat');
+    // Commerce resolves Belitung addresses; without it (tests, preview) the line is free text.
+    const area = this.resolveAddress?.(user, body) ?? {
+      address: text(body.address, 10, 500, 'Alamat'),
+    };
+    const address = area.address;
     const note = text(body.note ?? '', 0, 300, 'Catatan');
     const payment = paymentMethod(body.paymentId);
     const shipping = shippingOptions.find((entry) => entry.id === body.shippingId);
@@ -589,11 +745,18 @@ export class WorkflowRepository {
           row.quantity < 1 ||
           row.quantity > MAX_ITEM_QUANTITY ||
           !Number.isSafeInteger(row.expectedPrice) ||
-          row.expectedPrice <= 0
+          row.expectedPrice <= 0 ||
+          (row.expectedFree !== undefined &&
+            (!Number.isSafeInteger(row.expectedFree) || row.expectedFree < 0))
         )
           fail('SKU, harga, atau jumlah barang tidak valid.');
         seen.add(row.id.toLowerCase());
-        return { id: row.id, quantity: row.quantity, expectedPrice: row.expectedPrice };
+        return {
+          id: row.id,
+          quantity: row.quantity,
+          expectedPrice: row.expectedPrice,
+          ...(row.expectedFree !== undefined ? { expectedFree: row.expectedFree } : {}),
+        };
       })
       .sort((a, b) => a.id.localeCompare(b.id));
     const whatsapp = {
@@ -631,6 +794,7 @@ export class WorkflowRepository {
       this.validateCheckout?.(user, body, payment);
       this.checkCheckoutSource?.(user, ip);
       const { items, allocations, names } = this.snapshotItems(requested);
+      this.applyPromotions(items, allocations, requested);
       this.checkReservations(user, allocations, names);
       const id = 'BAM-' + randomUUID().toUpperCase();
       const time = this.now();
@@ -652,6 +816,7 @@ export class WorkflowRepository {
         createdAt: time,
         recipient,
         address,
+        ...(area.villageCode ? { villageCode: area.villageCode } : {}),
         note,
         items,
         subtotal,
@@ -812,13 +977,39 @@ export class WorkflowRepository {
             fail('Pesanan harus dikirim terlebih dahulu.', 409, 'invalid_status');
           for (const row of order.inventory) this.adjustStats(row.key, -row.units, row.units);
           order.inventoryReserved = false;
+          // COD is not assumed paid: Admin records the cash the driver received. Anything short
+          // of the total stays owed by the store, due after the store's credit period.
+          let settlement = null;
+          let note = null;
+          if (isCOD(order)) {
+            const problem = receivedError(order.total, body.received);
+            if (problem) fail(problem, 422, 'received_invalid');
+            note = body.note ? text(body.note, 2, 200, 'Catatan') : null;
+            settlement = settleCOD(order.total, body.received, time, this.creditDaysFor?.(order));
+          }
           order.status = 'completed';
           order.shipping.deliveredAt = time;
-          if (isCOD(order)) {
-            order.payment.status = 'paid';
-            order.payment.paidAt = time;
+          if (settlement) {
+            order.payment.status = settlement.status;
+            order.payment.received = settlement.received;
             order.payment.recordedBy = user.id;
             order.payment.simulation = false;
+            if (settlement.status === 'paid') order.payment.paidAt = time;
+            else {
+              order.payment.balance = settlement.balance;
+              order.payment.creditDays = settlement.creditDays;
+              order.payment.dueAt = settlement.dueAt;
+              if (note) order.payment.creditNote = note;
+            }
+            if (settlement.received > 0)
+              this.recordPayment(
+                order.id,
+                'cod_received',
+                settlement.received,
+                user.id,
+                time,
+                note,
+              );
           }
           kind = 'orderCompleted';
         } else fail('Tindakan tidak tersedia.');

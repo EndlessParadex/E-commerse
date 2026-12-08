@@ -1,0 +1,51 @@
+/* Owner/Admin preview of a Sales home: picker, a clear read-only notice, then the page. */
+.sales-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.sales-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.sales-preview-toolbar label {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.sales-preview-toolbar select {
+  /* Same field style as the Toko & Sales page. */
+  min-width: min(100%, 280px);
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 9px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+.sales-preview-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-warning-border, #fcd34d);
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning-text);
+  font-size: 0.85rem;
+}
+/* No frame of its own: the board is already a card, a second border doubled it. */
+.sales-preview-frame {
+  min-width: 0;
+}
+.sales-preview-empty {
+  display: grid;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-surface-soft);
+}
+.sales-preview-empty a {
+  color: var(--color-link);
+  font-weight: 700;
+}

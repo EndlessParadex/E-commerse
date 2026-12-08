@@ -8,10 +8,21 @@ import ProductImage from '../components/shop/ProductImage';
 import { rupiah } from '../components/shop/shopPresentation';
 import { brandsForSupplier } from '../data/catalogMasters';
 import useUnsavedChanges from '../state/useUnsavedChanges';
-import { productColorStyle } from '../data/catalogColors';
-import AdminColorPicker from '../components/admin/AdminColorPicker';
-import { packagingTypes, packagingLabel, packagingContents } from '../data/productPackaging';
-import { MAX_PRODUCT_PHOTOS, MAX_PRODUCT_PHOTO_BYTES } from '../data/productPhotos';
+import {
+  compareVariants,
+  packagingTypes,
+  packagingLabel,
+  packagingContents,
+} from '../data/productPackaging';
+import { MAX_PRODUCT_PHOTOS } from '../data/productPhotos';
+import {
+  MAX_PRODUCT_UPLOAD_BYTES,
+  PRODUCT_PHOTO_MAX_SIDE,
+  cropPhoto,
+  shrinkProductPhoto,
+} from '../data/photoCompression';
+import PhotoCropDialog from '../components/PhotoCropDialog';
+import { displaySizeOf } from '../data/sizeDisplay.js';
 
 export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate }) {
   const [initial] = useState(() => productDraft(groupId));
@@ -20,6 +31,9 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
   const [storageError, setStorageError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [uploading, setUploading] = useState(false);
+  // { src, index }: index null adds the photo, a number replaces that photo.
+  const [cropTarget, setCropTarget] = useState(null);
+  const [cropError, setCropError] = useState('');
   const [saving, setSaving] = useState(false);
   const [editingVariant, setEditingVariant] = useState(null);
   const pendingInvalidFocus = useRef(false);
@@ -35,6 +49,28 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
       .filter((entry) => products.some((product) => product.id === entry.id))
       .map((entry) => entry.id),
   );
+  // The saved SKU each row started as, so locks follow a variant when rows move.
+  const [origins, setOrigins] = useState(() => initial.variants.map((entry) => entry.id));
+  const [dragFrom, setDragFrom] = useState(null);
+  const [dropAt, setDropAt] = useState(null);
+  const locked = (index) => fixedIds.has(origins[index]);
+  const reorderVariants = (order) => {
+    setDraft((current) => ({ ...current, variants: order.map((row) => current.variants[row]) }));
+    setOrigins((current) => order.map((row) => current[row]));
+    setErrors({});
+  };
+  const moveVariant = (from, to) => {
+    if (from === null || from === to || to < 0 || to >= draft.variants.length) return;
+    const order = draft.variants.map((_, row) => row);
+    order.splice(to, 0, order.splice(from, 1)[0]);
+    reorderVariants(order);
+  };
+  const sortVariants = () =>
+    reorderVariants(
+      draft.variants
+        .map((_, row) => row)
+        .sort((a, b) => compareVariants(draft.variants[a], draft.variants[b]) || a - b),
+    );
   useEffect(() => {
     heading.current?.focus();
     return () => {
@@ -170,10 +206,10 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
       files.some(
         (file) =>
           !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-          file.size > MAX_PRODUCT_PHOTO_BYTES,
+          file.size > MAX_PRODUCT_UPLOAD_BYTES,
       )
     ) {
-      setPhotoError('Pilih JPG, PNG, atau WebP dengan ukuran maksimal 1 MB per foto.');
+      setPhotoError('Pilih JPG, PNG, atau WebP dengan ukuran maksimal 5 MB per foto.');
       return;
     }
     const request = ++photoRequest.current;
@@ -181,20 +217,38 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
     try {
       const photos = [];
       for (const file of files) {
-        const src = await new Promise((resolve, reject) => {
+        const original = await new Promise((resolve, reject) => {
           const reader = new window.FileReader();
           reader.onload = () => resolve(reader.result);
           reader.onerror = reject;
           reader.onabort = reject;
           reader.readAsDataURL(file);
         });
-        await new Promise((resolve, reject) => {
-          const photo = new window.Image();
-          photo.onload = resolve;
-          photo.onerror = reject;
-          photo.src = src;
+        // One photo at a time is framed first, from the full-size original.
+        if (files.length === 1) {
+          await new Promise((resolve, reject) => {
+            const image = new window.Image();
+            image.onload = resolve;
+            image.onerror = reject;
+            image.src = original;
+          });
+          if (request !== photoRequest.current) return;
+          setCropError('');
+          setCropTarget({ src: original, index: null });
+          return;
+        }
+        // Large phone photos are resized here so the saved catalog stays light.
+        const src = await shrinkProductPhoto(original, {
+          ImageClass: window.Image,
+          documentRef: window.document,
         });
         if (request !== photoRequest.current) return;
+        if (!src) {
+          setPhotoError(
+            'Foto terlalu besar dan tidak dapat dikecilkan di browser ini. Kecilkan foto di bawah 1 MB lalu coba lagi.',
+          );
+          return;
+        }
         photos.push({ src, alt: '' });
       }
       if (request === photoRequest.current) updatePhotos([...draft.gallery, ...photos]);
@@ -205,9 +259,42 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
       if (request === photoRequest.current) setUploading(false);
     }
   };
+  const applyCrop = async (area) => {
+    const target = cropTarget;
+    const request = ++photoRequest.current;
+    setUploading(true);
+    setCropError('');
+    try {
+      const framed = await cropPhoto(target.src, area, {
+        maxSide: PRODUCT_PHOTO_MAX_SIDE,
+        ImageClass: window.Image,
+        documentRef: window.document,
+      });
+      const src = await shrinkProductPhoto(framed, {
+        ImageClass: window.Image,
+        documentRef: window.document,
+      });
+      if (request !== photoRequest.current) return;
+      if (!src) {
+        setCropError('Foto terlalu besar untuk browser ini. Perbesar sedikit lalu coba lagi.');
+        return;
+      }
+      const gallery =
+        target.index === null
+          ? [...draft.gallery, { src, alt: '' }]
+          : draft.gallery.map((photo, row) => (row === target.index ? { ...photo, src } : photo));
+      updatePhotos(gallery);
+      setCropTarget(null);
+    } catch {
+      if (request === photoRequest.current)
+        setCropError('Foto tidak dapat diproses. Pilih file gambar lain.');
+    } finally {
+      if (request === photoRequest.current) setUploading(false);
+    }
+  };
   const submit = async (event) => {
     event.preventDefault();
-    if (savePending.current || uploading) return;
+    if (savePending.current || uploading || cropTarget) return;
     savePending.current = true;
     setSaving(true);
     setStorageError('');
@@ -269,24 +356,33 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
       )}
     </div>
   );
+  // Other PTs that supply this brand can supply single packagings (renceng, pack, dus).
+  const productSupplier = suppliers.find((entry) => entry.id === draft.supplierId);
+  const packagingSuppliers = suppliers.filter(
+    (entry) =>
+      entry.id !== draft.supplierId &&
+      (brandsForSupplier(entry.id).some((brand) => brand.id === draft.brandId) ||
+        draft.variants.some((variant) => variant.supplierId === entry.id)),
+  );
   const renderVariantFields = (variant, index) => (
     <fieldset className="admin-variant-row">
       <legend>Rincian varian {index + 1}</legend>
       <div className="admin-variant-heading">
         <span>
           {variant.sizeValue
-            ? `${variant.sizeValue} ${variant.sizeUnit} · ${packagingLabel(variant)}`
+            ? `${displaySizeOf(variant.sizeValue, variant.sizeUnit)} · ${packagingLabel(variant)}`
             : 'Varian baru'}
         </span>
         <button
           type="button"
           className="admin-text-button"
-          disabled={draft.variants.length === 1 || fixedIds.has(initial.variants[index]?.id)}
+          disabled={draft.variants.length === 1 || locked(index)}
           onClick={() => {
             setDraft((current) => ({
               ...current,
               variants: current.variants.filter((_, row) => row !== index),
             }));
+            setOrigins((current) => current.filter((_, row) => row !== index));
             setEditingVariant(null);
             setErrors({});
           }}
@@ -314,7 +410,7 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
               <input
                 id={id}
                 value={variant[name]}
-                readOnly={name === 'id' && fixedIds.has(initial.variants[index]?.id)}
+                readOnly={name === 'id' && locked(index)}
                 type={name === 'id' ? 'text' : 'number'}
                 step={name === 'sizeValue' ? 'any' : '1'}
                 min={name === 'id' ? undefined : '0'}
@@ -370,6 +466,34 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
           )}
         {variant.packagingType === 'dus' &&
           packagingInput(variant, index, 'packsPerBox', 'Jumlah pack dalam dus', true)}
+        {packagingSuppliers.length > 0 && (
+          <div className="admin-field">
+            <label htmlFor={`variant-${index}-supplierId`}>PT pemasok kemasan ini</label>
+            <select
+              id={`variant-${index}-supplierId`}
+              value={variant.supplierId || ''}
+              onChange={(event) => updateVariant(index, 'supplierId', event.target.value)}
+              aria-invalid={Boolean(errors[`variants.${index}.supplierId`])}
+              aria-describedby={`variant-${index}-supplierId-hint`}
+            >
+              <option value="">
+                Sama dengan produk
+                {productSupplier ? ` (${productSupplier.name})` : ''}
+              </option>
+              {packagingSuppliers.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </select>
+            <small className="admin-form-hint" id={`variant-${index}-supplierId-hint`}>
+              Contoh: renceng dari distributor, dus dari pabrik.
+            </small>
+            {errors[`variants.${index}.supplierId`] && (
+              <small className="admin-error">{errors[`variants.${index}.supplierId`]}</small>
+            )}
+          </div>
+        )}
       </div>
       <p className="admin-form-hint">
         {Number(variant.unitsPerPackage) > 0
@@ -386,7 +510,7 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
           masing-masing berisi 6 satuan.
         </p>
       )}
-      {fixedIds.has(initial.variants[index]?.id) && (
+      {locked(index) && (
         <p className="admin-form-hint">
           SKU yang sudah ada dipertahankan agar tautan produk tetap tersedia.
         </p>
@@ -464,11 +588,8 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                   setErrors({});
                 })}
                 {select('subcategoryId', 'Subkategori *', category?.children || [])}
-                <AdminColorPicker
-                  value={draft.color}
-                  onChange={(color) => update('color', color)}
-                  error={errors.color}
-                />
+                {/* Warna kartu tidak lagi ditampilkan: foto produk selalu berlatar putih.
+                    Nilai warna lama tetap tersimpan agar data dan API tidak berubah. */}
                 <div className="admin-field admin-full">
                   <label htmlFor="product-description">Deskripsi *</label>
                   <textarea
@@ -502,8 +623,8 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                 </small>
               </summary>
               <p>
-                Tambahkan hingga {MAX_PRODUCT_PHOTOS} foto. JPG, PNG, atau WebP, maksimal 1 MB per
-                foto. Foto digunakan pada semua ukuran dan kemasan.
+                Tambahkan hingga {MAX_PRODUCT_PHOTOS} foto. JPG, PNG, atau WebP, maksimal 5 MB per
+                foto; foto besar otomatis dikecilkan. Foto digunakan pada semua ukuran dan kemasan.
               </p>
               <div className="admin-photo-controls">
                 <label
@@ -565,6 +686,18 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                         )}
                         <button
                           type="button"
+                          className="admin-text-button"
+                          disabled={uploading}
+                          aria-label={`Atur posisi foto ${index + 1}`}
+                          onClick={() => {
+                            setCropError('');
+                            setCropTarget({ src: photo.src, index });
+                          }}
+                        >
+                          Atur
+                        </button>
+                        <button
+                          type="button"
                           className="admin-text-button admin-photo-remove"
                           disabled={uploading}
                           aria-label={`Hapus foto ${index + 1}`}
@@ -581,8 +714,24 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
               )}
               {!!draft.gallery.length && (
                 <p className="admin-form-hint">
-                  Foto pertama menjadi foto utama; ubah urutan untuk mengganti foto utama.
+                  Foto pertama menjadi foto utama; ubah urutan untuk mengganti foto utama. Pilih
+                  satu foto sekaligus untuk langsung mengatur posisinya, atau tekan Atur.
                 </p>
+              )}
+              {cropTarget && (
+                <PhotoCropDialog
+                  src={cropTarget.src}
+                  title={
+                    cropTarget.index === null
+                      ? 'Atur foto produk'
+                      : `Atur posisi foto ${cropTarget.index + 1}`
+                  }
+                  fit="contain"
+                  busy={uploading}
+                  error={cropError}
+                  onCancel={() => setCropTarget(null)}
+                  onApply={applyCrop}
+                />
               )}
             </details>
             <section className="admin-form-section admin-variants-section">
@@ -590,26 +739,38 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                 <div>
                   <h3>03 · Ukuran, kemasan, dan harga</h3>
                   <p>
-                    Klik varian untuk mengedit SKU, gramasi, kemasan (Satuan/Pack/Box/Dus/Renceng),
-                    dan harga masing-masing.
+                    Klik varian untuk mengedit SKU, gramasi, kemasan (Satuan/Renceng/Pack/Box/Dus),
+                    dan harga masing-masing. Seret kartu untuk mengubah urutan (atau Alt + panah
+                    kiri/kanan).
                   </p>
                 </div>
-                <button
-                  className="admin-secondary"
-                  type="button"
-                  disabled={draft.variants.length >= 20}
-                  onClick={() => {
-                    const index = draft.variants.length;
-                    setDraft((current) => ({
-                      ...current,
-                      variants: [...current.variants, emptyVariant()],
-                    }));
-                    setEditingVariant(index);
-                    setErrors({});
-                  }}
-                >
-                  + Tambah varian
-                </button>
+                <div className="admin-variant-actions">
+                  <button
+                    className="admin-secondary"
+                    type="button"
+                    disabled={draft.variants.length < 2}
+                    onClick={sortVariants}
+                  >
+                    Urutkan otomatis
+                  </button>
+                  <button
+                    className="admin-secondary"
+                    type="button"
+                    disabled={draft.variants.length >= 20}
+                    onClick={() => {
+                      const index = draft.variants.length;
+                      setDraft((current) => ({
+                        ...current,
+                        variants: [...current.variants, emptyVariant()],
+                      }));
+                      setOrigins((current) => [...current, null]);
+                      setEditingVariant(index);
+                      setErrors({});
+                    }}
+                  >
+                    + Tambah varian
+                  </button>
+                </div>
               </div>
               {errors.variants && (
                 <p className="admin-error" role="alert">
@@ -618,19 +779,67 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
               )}
               <ul className="admin-variant-cards" aria-label="Daftar varian produk">
                 {draft.variants.map((variant, index) => (
-                  <li key={index}>
+                  <li
+                    key={index}
+                    draggable
+                    className={
+                      (dragFrom === index ? 'is-dragging' : '') +
+                      (dropAt === index && dragFrom !== index ? ' is-drop-target' : '')
+                    }
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', String(index));
+                      setDragFrom(index);
+                    }}
+                    onDragOver={(event) => {
+                      if (dragFrom === null) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      setDropAt(index);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      moveVariant(dragFrom, index);
+                      setDragFrom(null);
+                      setDropAt(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragFrom(null);
+                      setDropAt(null);
+                    }}
+                  >
                     <button
                       type="button"
                       className="admin-variant-card"
                       data-variant-index={index}
                       aria-haspopup="dialog"
                       aria-controls={editingVariant === index ? 'admin-variant-editor' : undefined}
+                      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
                       onClick={() => setEditingVariant(index)}
+                      onKeyDown={(event) => {
+                        if (!event.altKey) return;
+                        const step =
+                          event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                            ? -1
+                            : event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                              ? 1
+                              : 0;
+                        if (!step) return;
+                        event.preventDefault();
+                        const to = index + step;
+                        if (to < 0 || to >= draft.variants.length) return;
+                        moveVariant(index, to);
+                        setTimeout(() =>
+                          document.querySelector(`[data-variant-index="${to}"]`)?.focus(),
+                        );
+                      }}
                     >
                       <span className="admin-variant-card-header">
                         <strong>
-                          {variant.sizeValue || '…'}
-                          {variant.sizeUnit} · {packagingLabel(variant)}
+                          {variant.sizeValue
+                            ? displaySizeOf(variant.sizeValue, variant.sizeUnit)
+                            : '…'}{' '}
+                          · {packagingLabel(variant)}
                         </strong>
                         <small>Varian {index + 1}</small>
                       </span>
@@ -642,6 +851,13 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
                       <small className="admin-variant-card-sku">
                         SKU: {variant.id || 'Belum diisi'}
                       </small>
+                      {variant.supplierId && variant.supplierId !== draft.supplierId && (
+                        <small className="admin-variant-card-sku">
+                          PT:{' '}
+                          {suppliers.find((entry) => entry.id === variant.supplierId)?.name ||
+                            variant.supplierId}
+                        </small>
+                      )}
                       <span className="admin-variant-card-edit">Edit varian</span>
                     </button>
                   </li>
@@ -682,7 +898,7 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
             aria-label="Pratinjau produk"
           >
             <h3>Pratinjau produk</h3>
-            <div className="admin-preview-image" style={productColorStyle(draft.color)}>
+            <div className="admin-preview-image">
               <ProductImage
                 product={{
                   name: draft.baseName || 'Produk baru',
@@ -706,8 +922,8 @@ export default function AdminProductForm({ groupId, onClose, onSaved, onNavigate
               <div className="admin-preview-sizes">
                 {draft.variants.map((variant, index) => (
                   <span key={index} className="admin-size">
-                    {variant.sizeValue || '…'}
-                    {variant.sizeUnit} · {packagingLabel(variant)}
+                    {variant.sizeValue ? displaySizeOf(variant.sizeValue, variant.sizeUnit) : '…'} ·{' '}
+                    {packagingLabel(variant)}
                   </span>
                 ))}
               </div>

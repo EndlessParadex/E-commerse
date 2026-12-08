@@ -321,7 +321,7 @@ function App() {
                 </Suspense>
               </CatalogAccess>
             </main>
-            {!isAdmin && <StoreFooter />}
+            {!isAdmin && <StoreFooter workPage={fastOrderRoute || route === '/keranjang'} />}
             {!isAdmin && <CartAddedPopup />}
           </AppearanceProvider>
         </ShopProvider>

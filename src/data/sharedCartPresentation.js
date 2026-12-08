@@ -8,6 +8,31 @@ export const dateLabel = (value) =>
   });
 export const timeLabel = (value) =>
   new Date(value).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+/** "Selasa, 8 Des" for a YYYY-MM-DD delivery date. */
+export const shortDateLabel = (value) =>
+  new Date(value + 'T00:00:00+07:00').toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'Asia/Jakarta',
+  });
+/** "10.37" in Jakarta time. */
+export const clockLabel = (value) =>
+  new Date(value).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  });
+/** "8 Des 2026, 10.37": when a cart was last saved. */
+export const savedLabel = (value) =>
+  new Date(value).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  }) +
+  ', ' +
+  clockLabel(value);
 export const roles = { owner: 'Pemilik BAM', admin: 'Admin', sales: 'Sales', buyer: 'Pembeli' };
 export const todayID = () => {
   const parts = new Intl.DateTimeFormat('en-US', {

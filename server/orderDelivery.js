@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { logUnexpectedError } from './errorLogging.js';
 import { invoiceFilename, invoicePaymentStatus, renderInvoicePdf } from './invoicePdf.js';
+import { goodsFilename, goodsPaymentStatus, goodsSummary, renderGoodsPdf } from './goodsPdf.js';
 import { shortOrderNumber } from '../src/data/orderListPresentation.js';
 
 const finalized = (order) => order.commerceVersion !== 31 || order.shipping?.quoted === true;
 const invoiceStage = (order, kind) => {
-  if (kind === 'paymentReceived') return 'paid';
+  // A store gets its goods document once, when the order is made; payment changes nothing on it.
+  if (kind === 'paymentReceived') return order.b2b ? '' : 'paid';
   return ['orderCreated', 'orderApproved', 'codConfirmed'].includes(kind) && finalized(order)
     ? 'issued'
     : '';
@@ -141,26 +143,38 @@ export class OrderDelivery {
         phone: this.phones.contact(row.recipient_id).phone,
         parameters: [name, number, updates[row.kind](order)],
       });
-    const pdf = await renderInvoicePdf(order),
-      filename = invoiceFilename(order),
-      status = invoicePaymentStatus(order);
+    // Store orders: the goods document without any money; prices stay on the order page and in
+    // Admin's Piutang. Personal orders: the priced invoice.
+    const store = Boolean(order.b2b);
+    const pdf = await (store ? renderGoodsPdf(order) : renderInvoicePdf(order)),
+      filename = store ? goodsFilename(order) : invoiceFilename(order),
+      status = store ? goodsPaymentStatus(order) : invoicePaymentStatus(order);
     if (row.channel === 'invoice_whatsapp')
       return this.sender.sendInvoice({
         phone: this.phones.contact(row.recipient_id).phone,
         pdf,
         filename,
-        parameters: [name, number, money(order.total), status],
+        parameters: [name, number, store ? goodsSummary(order) : money(order.total), status],
       });
     const shortName = this.company.snapshot().profile.shortName;
     return this.identity.mailer.send({
       to: user.email,
-      subject: `${shortName} · Faktur pesanan ${number}`,
-      text: [
-        'Faktur pesanan terlampir.',
-        order.id,
-        'Total pembayaran: ' + money(order.total),
-        'Status: ' + status,
-      ].join('\n'),
+      subject: `${shortName} · ${store ? 'Faktur barang' : 'Faktur pesanan'} ${number}`,
+      text: (store
+        ? [
+            'Faktur barang terlampir: daftar barang dan jumlahnya untuk pesanan toko Anda.',
+            order.id,
+            'Barang: ' + goodsSummary(order),
+            'Status: ' + status,
+            'Rincian harga dapat dilihat di halaman pesanan pada website.',
+          ]
+        : [
+            'Faktur pesanan terlampir.',
+            order.id,
+            'Total pembayaran: ' + money(order.total),
+            'Status: ' + status,
+          ]
+      ).join('\n'),
       attachments: [{ filename, content: pdf, contentType: 'application/pdf' }],
     });
   }

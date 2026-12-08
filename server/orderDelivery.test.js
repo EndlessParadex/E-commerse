@@ -365,3 +365,55 @@ test('invoices for a store order use store buyers, not assigned Sales', async ()
   ]);
   assert.deepEqual(app.delivery.recipients({ userId: buyer.id }), [{ id: buyer.id }]);
 });
+
+test('store orders: email and WhatsApp carry the goods document, never an amount of money', async () => {
+  const { app, mail, whatsapp } = fixture();
+  confirmPhone(app);
+  app.delivery.b2bBuyers = () => [{ id: buyer.id }];
+  const created = app.workflow.create(buyer, input());
+  const order = {
+    ...created,
+    total: 4321987,
+    subtotal: 4321987,
+    b2b: {
+      storeId: 's1',
+      storeCode: 'TKB-000001',
+      storeName: 'Toko Fixture',
+      date: '2026-12-08',
+      sales: [{ name: 'Sales Fixture' }],
+    },
+    items: created.items.map((item) => ({
+      ...item,
+      quantity: 3,
+      price: 1234567,
+      details: {
+        ...item.details,
+        name: 'Barang Fixture',
+        brand: 'Merek Fixture',
+        sizeLabel: '100g',
+        packaging: { packagingType: 'dus', unitsPerPackage: 24, sizeLabel: '100g' },
+      },
+    })),
+  };
+  const user = { email: 'buyer@fixture.test' };
+  await app.delivery.send({ channel: 'invoice_email', recipient_id: buyer.id }, order, user);
+  const sent = mail.at(-1);
+  assert.match(sent.subject, /Faktur barang/);
+  assert.match(sent.text, /1 jenis barang \(72 satuan\)/);
+  assert.doesNotMatch(sent.text + sent.subject, /Rp|4\.321\.987|1\.234\.567|Total pembayaran/);
+  assert.match(sent.attachments[0].filename, /^Faktur-barang-/);
+  assert.equal(sent.attachments[0].content.subarray(0, 5).toString(), '%PDF-');
+
+  await app.delivery.send({ channel: 'invoice_whatsapp', recipient_id: buyer.id }, order, user);
+  const message = whatsapp.at(-1);
+  assert.equal(message.parameters[2], '1 jenis barang (72 satuan)');
+  assert.doesNotMatch(message.parameters.join(' '), /Rp/);
+  assert.match(message.filename, /^Faktur-barang-/);
+
+  // Payment does not send the store a second document; personal orders still get the paid invoice.
+  app.db.exec('DELETE FROM order_delivery');
+  app.delivery.enqueue(order, 'paymentReceived', Date.now());
+  assert.deepEqual(statuses(app), []);
+  app.delivery.enqueue(created, 'paymentReceived', Date.now());
+  assert.ok(statuses(app).some((row) => row.channel === 'invoice_email'));
+});

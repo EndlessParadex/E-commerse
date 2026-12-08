@@ -12,7 +12,9 @@ Server mengirim faktur PDF dan info pesanan secara otomatis. Email berjalan begi
 | Total siap disetujui, pengingat batas waktu, bukti ditolak               | Info pesanan: WhatsApp                         |
 | Dikirim, selesai, dibatalkan, batas pembayaran atau persetujuan berakhir | Info pesanan: WhatsApp                         |
 
-Pesanan yang totalnya belum final tidak mendapat faktur. Pesanan toko B2B dikirim ke akun anggota toko, bukan Sales. Email status pesanan yang sudah ada tetap dikirim terpisah. Dokumen ini adalah rincian pesanan, bukan faktur pajak.
+Pesanan yang totalnya belum final tidak mendapat faktur. Pesanan toko B2B dikirim ke akun anggota toko, bukan Sales.
+
+Pesanan toko B2B menerima **Faktur barang** tanpa harga: daftar barang, kemasan, jumlah, toko tujuan, rencana kirim, dan Sales. Tidak ada harga, diskon, atau total uang di PDF, email, maupun WhatsApp; variabel `{{3}}` berisi jumlah barang, misalnya `9 jenis barang (316 satuan)`. Faktur barang dikirim sekali saat pesanan dibuat, tidak dikirim ulang saat pembayaran dikonfirmasi. Harga tetap terlihat di halaman pesanan website, dan laporan Piutang hanya untuk Admin. Email status pesanan yang sudah ada tetap dikirim terpisah. Dokumen ini adalah rincian pesanan, bukan faktur pajak.
 
 ## Syarat penerima WhatsApp
 
